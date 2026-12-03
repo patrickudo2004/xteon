@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useRigStore } from '../../store/useRigStore';
 import { DeviceCategory, DeviceType } from '../../types';
+import { CustomGearModal } from '../modals/CustomGearModal';
 import {
   Server,
   Split,
@@ -15,10 +16,12 @@ import {
   Radio,
   FilePlus2,
   Sparkles,
-  Cast,
-  Tv,
   PanelLeftClose,
   ExternalLink,
+  Volume2,
+  Network,
+  Wrench,
+  Trash2,
 } from 'lucide-react';
 
 interface PaletteItem {
@@ -32,14 +35,16 @@ interface PaletteItem {
 const hardwareCatalog: { category: DeviceCategory; label: string; icon: React.ReactNode; items: PaletteItem[] }[] = [
   {
     category: 'SOURCE',
-    label: '1. Video Sources & Media',
+    label: '1. Video Sources & Capture',
     icon: <Server className="w-4 h-4 text-blue-400" />,
     items: [
       { category: 'SOURCE', deviceType: 'LAPTOP', label: 'Presentation Laptop', desc: 'Host / Guest speaker laptop', defaultPorts: '1x HDMI 2.0, 1x USB-C DP' },
       { category: 'SOURCE', deviceType: 'MEDIA_SERVER', label: 'FOH Media Server', desc: 'Workstation driving live media, presentation & video playout', defaultPorts: '4x DP 1.4 / HDMI 2.0 Outputs' },
       { category: 'SOURCE', deviceType: 'CAMERA_PTZ', label: 'PTZ Robotic Camera', desc: 'NDI / 12G-SDI remote robotic camera', defaultPorts: '1x 12G-SDI, 1x HDMI, 1x NDI' },
       { category: 'SOURCE', deviceType: 'CAMERA_SDI', label: 'Studio Broadcast Camera', desc: 'Broadcast camera feed over BNC', defaultPorts: '1x 12G-SDI Out' },
-      { category: 'SOURCE', deviceType: 'PLAYBACK_RECORDER', label: 'HyperDeck Recorder/Player', desc: 'Blackmagic video deck playback', defaultPorts: '12G-SDI & HDMI Playback + Loop' },
+      { category: 'SOURCE', deviceType: 'CAPTURE_CARD_USB', label: 'USB3 / UVC 4K Capture Card', desc: 'Magewell USB / Elgato Cam Link 4K ingest', defaultPorts: 'HDMI / SDI In -> USB3 UVC' },
+      { category: 'SOURCE', deviceType: 'CAPTURE_CARD_PCIE', label: 'Multi-Channel SDI Capture', desc: 'Blackmagic DeckLink Duo / Quad PCIe card', defaultPorts: '2x 12G-SDI In, 2x SDI Out' },
+      { category: 'SOURCE', deviceType: 'PLAYBACK_RECORDER', label: 'HyperDeck Recorder/Player', desc: 'Broadcast video deck playback & record', defaultPorts: '12G-SDI & HDMI Playback + Loop' },
       { category: 'SOURCE', deviceType: 'WIRELESS_GATEWAY', label: 'Wireless Screen Gateway', desc: 'Hardware Wireless Screen Receiver / Casting Gateway', defaultPorts: 'Wireless In -> HDMI Out' },
     ],
   },
@@ -99,54 +104,112 @@ const hardwareCatalog: { category: DeviceCategory; label: string; icon: React.Re
       { category: 'SINK', deviceType: 'COMMERCIAL_TV', label: 'Commercial Flat Panel TV', desc: 'Multi-input 4K UHD Stage Display (1..4 HDMIs)', defaultPorts: '3x HDMI Inputs (Configurable)' },
       { category: 'SINK', deviceType: 'PROJECTOR', label: 'Venue Laser Projector', desc: '20K-lumen long-throw stage projector', defaultPorts: 'HDMI 2.0, 12G-SDI, HDBaseT In' },
       { category: 'SINK', deviceType: 'LED_WALL', label: 'Direct-View LED Video Wall', desc: 'Custom cabinet grid & pixel pitch wall', defaultPorts: '4x Trunk Ports (Configurable)' },
-      { category: 'SINK', deviceType: 'CONFIDENCE_MONITOR', label: 'Downstage Confidence DSM', desc: 'Presenter / Pastor downstage monitor', defaultPorts: 'HDMI 2.0 In, 3G-SDI In' },
+      { category: 'SINK', deviceType: 'CONFIDENCE_MONITOR', label: 'Downstage Confidence DSM', desc: 'Speaker / Presenter downstage confidence monitor', defaultPorts: 'HDMI 2.0 In, 3G-SDI In' },
+      { category: 'SINK', deviceType: 'STAGE_TIMER_DISPLAY', label: 'Stage Countdown & Cue Monitor', desc: 'Wireless StageLink or HDMI stage timer display', defaultPorts: 'StageLink Wi-Fi + HDMI Backup' },
       { category: 'SINK', deviceType: 'STUDIO_MULTIVIEW', label: 'Studio Multiview Monitor', desc: 'Multi-screen quad-split monitoring display', defaultPorts: '2x HDMI 2.0, 1x DP 1.4' },
       { category: 'SINK', deviceType: 'STREAMING_ENCODER', label: 'Live Broadcast Streamer', desc: 'RTMP / SRT Cloud Streaming Output', defaultPorts: '12G-SDI & HDMI In -> Cloud Stream' },
+    ],
+  },
+  {
+    category: 'AUDIO',
+    label: '7. Audio & DSP Systems',
+    icon: <Volume2 className="w-4 h-4 text-rose-400" />,
+    items: [
+      { category: 'AUDIO', deviceType: 'DIGITAL_MIXER', label: 'FOH Digital Mixing Console', desc: 'Wing / SQ / Avantis / DM7 / X32 console', defaultPorts: 'XLR, Dante/AES67, Control LAN' },
+      { category: 'AUDIO', deviceType: 'DANTE_STAGEBOX', label: 'Dante / AES67 Stagebox', desc: '32x16 Digital stagebox over Cat6A', defaultPorts: 'XLR In -> Dante Pri/Sec' },
+      { category: 'AUDIO', deviceType: 'AUDIO_INTERFACE', label: 'Broadcast Audio Interface', desc: 'USB / Dante audio bridge to FOH workstation', defaultPorts: 'Dante In -> USB / XLR Out' },
+      { category: 'AUDIO', deviceType: 'PA_DELAY_TOWER', label: 'Active PA / Delay Speaker Stack', desc: 'Main PA or time-aligned arena delay tower', defaultPorts: 'XLR & Dante In + Thru' },
+      { category: 'AUDIO', deviceType: 'IEM_WIRELESS_RACK', label: 'Wireless RF Mic & IEM Rack', desc: 'Shure Axient / Sennheiser EW-DX RF rack', defaultPorts: 'Dante Pri/Sec + Control LAN' },
+    ],
+  },
+  {
+    category: 'NETWORK',
+    label: '8. AV-over-IP & Networking',
+    icon: <Network className="w-4 h-4 text-sky-400" />,
+    items: [
+      { category: 'NETWORK', deviceType: 'AV_NETWORK_SWITCH', label: 'Managed Pro AV Switch', desc: 'Netgear M4250 / IGMPv3 AV-over-IP Switch', defaultPorts: '10G SFP+, NDI, Dante, PoE+ LAN' },
+      { category: 'NETWORK', deviceType: 'NDI_ENCODER_DECODER', label: 'NDI 4K Bi-Directional Bridge', desc: 'Kiloview N60 / BirdDog SDI/HDMI <-> NDI', defaultPorts: '12G-SDI/HDMI <-> NDI GbE' },
+      { category: 'NETWORK', deviceType: 'STAGE_WIFI_AP', label: 'Dedicated Stage Wi-Fi 6E AP', desc: 'Low-latency local AP for StageLink tablets', defaultPorts: 'PoE+ 1GbE -> 5/6GHz StageLink' },
+    ],
+  },
+  {
+    category: 'CONTROL',
+    label: '9. Show Control & Comms',
+    icon: <Radio className="w-4 h-4 text-yellow-400" />,
+    items: [
+      { category: 'CONTROL', deviceType: 'STREAM_DECK_CONTROL', label: 'Show Controller / Companion', desc: 'Stream Deck XL + Bitfocus Companion OSC', defaultPorts: 'USB-C -> OSC / LAN Control' },
+      { category: 'CONTROL', deviceType: 'LIGHTING_CONSOLE', label: 'Lighting Console (DMX/sACN)', desc: 'grandMA3 / MagicQ / Onyx lighting desk', defaultPorts: 'LAN Sync -> Art-Net / sACN Out' },
+      { category: 'CONTROL', deviceType: 'INTERCOM_BASE', label: 'Production Intercom Base', desc: 'Wireless DECT / RF crew comms hub', defaultPorts: 'XLR / Dante -> Crew Beltpacks' },
     ],
   },
 ];
 
 export const ComponentPalette: React.FC = () => {
-  const { addDeviceNode, createNewPlan, loadSampleRig, nodes, paletteDockState, setPaletteDockState } = useRigStore();
+  const {
+    addDeviceNode,
+    addCustomDeviceNode,
+    customHardwareTemplates,
+    deleteCustomHardwareTemplate,
+    createNewPlan,
+    loadSampleRig,
+    nodes,
+    paletteDockState,
+    setPaletteDockState,
+  } = useRigStore();
   const [search, setSearch] = useState('');
+  const [customModalOpen, setCustomModalOpen] = useState(false);
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({
     SOURCE: true,
     SWITCHER: true,
     DISTRIBUTION: true,
-    CONVERTER: true,
-    PROCESSOR: true,
+    CONVERTER: false,
+    PROCESSOR: false,
     SINK: true,
+    AUDIO: true,
+    NETWORK: true,
+    CONTROL: false,
+    CUSTOM: true,
   });
 
   const toggleCategory = (cat: string) => {
     setOpenCategories((prev) => ({ ...prev, [cat]: !prev[cat] }));
   };
 
+  const q = search.trim().toLowerCase();
   const filteredCatalog = hardwareCatalog
     .map((cat) => ({
       ...cat,
       items: cat.items.filter(
         (item) =>
-          item.label.toLowerCase().includes(search.toLowerCase()) ||
-          item.desc.toLowerCase().includes(search.toLowerCase()) ||
-          item.defaultPorts.toLowerCase().includes(search.toLowerCase())
+          !q ||
+          item.label.toLowerCase().includes(q) ||
+          item.desc.toLowerCase().includes(q) ||
+          item.defaultPorts.toLowerCase().includes(q)
       ),
     }))
     .filter((cat) => cat.items.length > 0);
 
+  const filteredCustom = customHardwareTemplates.filter(
+    (t) =>
+      !q ||
+      t.label.toLowerCase().includes(q) ||
+      t.customModelName.toLowerCase().includes(q) ||
+      t.desc.toLowerCase().includes(q)
+  );
+
   return (
     <div className="w-full bg-[var(--bg-header)] border-r border-[var(--border-color)] flex flex-col h-full select-none text-[var(--text-primary)]">
       {/* Top Header & New Plan / Sample Actions */}
-      <div className="p-3.5 border-b border-[var(--border-color)] space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
+      <div className="p-3.5 border-b border-[var(--border-color)] space-y-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shrink-0" />
+            <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] truncate">
               Hardware Library
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <span className="text-[10px] font-mono text-[var(--text-muted)] mr-1">
               {nodes.length} Placed
             </span>
@@ -202,6 +265,16 @@ export const ComponentPalette: React.FC = () => {
           </button>
         </div>
 
+        {/* Create Custom Venue Gear CTA */}
+        <button
+          onClick={() => setCustomModalOpen(true)}
+          data-testid="palette-add-custom-gear-btn"
+          className="w-full py-1.5 px-2.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 text-xs font-mono font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <Wrench className="w-3.5 h-3.5" />
+          <span>+ Create Custom Venue Gear</span>
+        </button>
+
         {/* Search Bar */}
         <div className="relative">
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[var(--text-muted)]" />
@@ -209,32 +282,90 @@ export const ComponentPalette: React.FC = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search splitters, TVs, cameras, SDI..."
+            placeholder="Search SDI, Dante, NDI, mixer, TV..."
+            data-testid="palette-search-input"
             className="w-full bg-[var(--bg-subcard)] border border-[var(--border-color)] rounded-lg pl-8 pr-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-cyan-400 font-mono"
           />
         </div>
       </div>
 
       {/* Catalog List */}
-      <div className="flex-1 overflow-y-auto p-2.5 space-y-3">
+      <div className="flex-1 overflow-y-auto min-h-0 p-2.5 space-y-2.5">
+        {/* Custom Venue Gear Section */}
+        {filteredCustom.length > 0 && (
+          <div className="rounded-xl overflow-hidden border border-cyan-500/35 bg-[var(--bg-card)]">
+            <button
+              onClick={() => toggleCategory('CUSTOM')}
+              className="w-full px-3 py-2 bg-cyan-950/30 hover:opacity-90 flex items-center justify-between text-left transition border-b border-[var(--border-color)] cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Wrench className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <span className="font-mono text-xs font-bold text-cyan-300 truncate">
+                  Custom Venue Gear ({filteredCustom.length})
+                </span>
+              </div>
+              {(q ? true : openCategories.CUSTOM !== false) ? (
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              )}
+            </button>
+            {(q ? true : openCategories.CUSTOM !== false) && (
+              <div className="p-1.5 space-y-1">
+                {filteredCustom.map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => addCustomDeviceNode(item.id)}
+                    className="p-2 rounded-lg hover:bg-[var(--bg-subcard)] border border-transparent hover:border-cyan-500/40 cursor-pointer transition group"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="font-mono text-xs font-bold text-[var(--text-primary)] group-hover:text-cyan-400 truncate">
+                        {item.label}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteCustomHardwareTemplate(item.id);
+                          }}
+                          className="p-1 rounded text-[var(--text-muted)] hover:text-rose-400 cursor-pointer"
+                          title="Delete custom gear template"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                        <Plus className="w-3.5 h-3.5 text-cyan-400" />
+                      </div>
+                    </div>
+                    <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">{item.customModelName}</div>
+                    <div className="text-[9px] font-mono text-cyan-400/80 mt-0.5">
+                      {item.inputPorts.length} In • {item.outputPorts.length} Out ({item.category})
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {filteredCatalog.map((cat) => {
-          const isOpen = openCategories[cat.category] !== false;
+          const isOpen = q ? true : openCategories[cat.category] !== false;
           return (
             <div key={cat.category} className="rounded-xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-card)]">
               <button
                 onClick={() => toggleCategory(cat.category)}
-                className="w-full px-3 py-2 bg-[var(--bg-subcard)] hover:opacity-90 flex items-center justify-between text-left transition border-b border-[var(--border-color)]"
+                className="w-full px-3 py-2 bg-[var(--bg-subcard)] hover:opacity-90 flex items-center justify-between text-left transition border-b border-[var(--border-color)] cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  {cat.icon}
-                  <span className="font-mono text-xs font-bold text-[var(--text-primary)]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="shrink-0">{cat.icon}</span>
+                  <span className="font-mono text-xs font-bold text-[var(--text-primary)] truncate">
                     {cat.label}
                   </span>
                 </div>
                 {isOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
                 )}
               </button>
 
@@ -245,20 +376,16 @@ export const ComponentPalette: React.FC = () => {
                       key={item.deviceType}
                       onClick={() => addDeviceNode(item.deviceType)}
                       className="p-2 rounded-lg hover:bg-[var(--bg-subcard)] border border-transparent hover:border-[var(--border-color)] cursor-pointer transition group"
+                      data-testid={`palette-item-${item.deviceType.toLowerCase()}`}
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="font-mono text-xs font-bold text-[var(--text-primary)] group-hover:text-cyan-400 transition">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-mono text-xs font-bold text-[var(--text-primary)] group-hover:text-cyan-400 transition truncate">
                           {item.label}
                         </div>
-                        <Plus className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-cyan-400 opacity-0 group-hover:opacity-100 transition" />
+                        <Plus className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-cyan-400 shrink-0 transition" />
                       </div>
-                      <div className="text-[10px] text-[var(--text-muted)] font-mono mt-0.5 line-clamp-1">
-                        {item.desc}
-                      </div>
-                      <div className="text-[9px] text-cyan-400/80 font-mono mt-1 flex items-center gap-1">
-                        <span>Ports:</span>
-                        <span className="text-[var(--text-primary)] opacity-80">{item.defaultPorts}</span>
-                      </div>
+                      <div className="text-[10px] text-[var(--text-muted)] mt-0.5 leading-snug">{item.desc}</div>
+                      <div className="text-[9px] font-mono text-cyan-400/80 mt-1 truncate">{item.defaultPorts}</div>
                     </div>
                   ))}
                 </div>
@@ -267,6 +394,8 @@ export const ComponentPalette: React.FC = () => {
           );
         })}
       </div>
+
+      <CustomGearModal isOpen={customModalOpen} onClose={() => setCustomModalOpen(false)} />
     </div>
   );
 };

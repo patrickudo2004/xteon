@@ -111,6 +111,41 @@
     --badge-rose-border: rgba(224, 82, 82, 0.4);
     --badge-rose-text: #E05252;
   }
+
+  .theme-black {
+    --bg-primary: #000000;
+    --bg-card: #08090C;
+    --card-bg: #08090C;
+    --bg-header: #040507;
+    --bg-subcard: #030406;
+    --border-color: #1F222A;
+    --card-border: #2B303B;
+    --text-primary: #E6E2DC;
+    --text-secondary: #C7C1B8;
+    --text-muted: #8B867D;
+
+    --accent-cyan: #22D3EE;
+    --accent-amber: #F59E0B;
+    --accent-emerald: #10B981;
+    --accent-rose: #F43F5E;
+    --accent-blue: #3B82F6;
+
+    --badge-cyan-bg: rgba(34, 211, 238, 0.12);
+    --badge-cyan-border: rgba(34, 211, 238, 0.35);
+    --badge-cyan-text: #67E8F9;
+
+    --badge-amber-bg: rgba(245, 158, 11, 0.14);
+    --badge-amber-border: rgba(245, 158, 11, 0.38);
+    --badge-amber-text: #FCD34D;
+
+    --badge-emerald-bg: rgba(16, 185, 129, 0.14);
+    --badge-emerald-border: rgba(16, 185, 129, 0.38);
+    --badge-emerald-text: #34D399;
+
+    --badge-rose-bg: rgba(244, 63, 94, 0.14);
+    --badge-rose-border: rgba(244, 63, 94, 0.38);
+    --badge-rose-text: #FB7185;
+  }
 }
 
 /* Custom Scrollbars */

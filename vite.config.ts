@@ -18,7 +18,7 @@ export default defineConfig({
     strictPort: true,
     host: true,
     watch: {
-      ignored: ['**/src-tauri/**', '**/dist/**'],
+      ignored: ['**/src-tauri/**', '**/dist/**', '**/website/demo/**'],
     },
   },
   envPrefix: ['VITE_', 'TAURI_ENV_*'],

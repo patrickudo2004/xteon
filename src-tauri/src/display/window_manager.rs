@@ -42,6 +42,7 @@ pub enum WindowCaptureOutcome {
     NotFound,
 }
 
+#[cfg(windows)]
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
 struct SavedWindowStyle {
@@ -54,6 +55,7 @@ struct SavedWindowStyle {
     was_maximized: bool,
 }
 
+#[cfg(windows)]
 static SAVED_WINDOW_STYLES: LazyLock<Mutex<HashMap<isize, SavedWindowStyle>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
@@ -101,6 +103,17 @@ pub fn is_window_pinned(hwnd_id: &str) -> bool {
     false
 }
 
+/// Resolves `(process_name, title)` for a currently open window ID so StageLink
+/// can automatically re-attach if the target app (e.g., countdown timer) closes and reopens.
+pub fn lookup_window_identity(hwnd_id: &str) -> Option<(String, String)> {
+    let clean = hwnd_id.strip_prefix("W:").unwrap_or(hwnd_id);
+    let wins = list_capturable_windows(None);
+    wins.into_iter()
+        .find(|w| w.hwnd_id == clean)
+        .map(|w| (w.process_name, w.title))
+}
+
+#[cfg(any(windows, target_os = "macos"))]
 fn match_window_to_display(
     wx: i32,
     wy: i32,
@@ -140,7 +153,6 @@ fn match_window_to_display(
 #[cfg(windows)]
 mod win_impl {
     use super::*;
-    use std::io::Cursor;
     use windows_sys::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM, RECT};
     use windows_sys::Win32::Graphics::Dwm::{
         DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute,
@@ -369,34 +381,37 @@ mod win_impl {
         out
     }
 
-    pub fn capture_window_jpeg(
+    pub fn capture_window_raw_bgra(
         hwnd_id: &str,
         max_target_width: u32,
-        jpeg_quality: u8,
         prev_checksum: Option<u64>,
-    ) -> WindowCaptureOutcome {
+    ) -> super::super::dxgi_capture::RawCaptureOutcome {
+        use super::super::dxgi_capture::{
+            normalize_bgra_for_streaming, RawBgraFrame, RawCaptureOutcome,
+        };
+
         let Ok(hwnd_val) = hwnd_id.parse::<isize>() else {
-            return WindowCaptureOutcome::NotFound;
+            return RawCaptureOutcome::NotFound;
         };
         let hwnd = hwnd_val as HWND;
 
         unsafe {
             if IsWindow(hwnd) == 0 {
-                return WindowCaptureOutcome::NotFound;
+                return RawCaptureOutcome::NotFound;
             }
             if IsIconic(hwnd) != 0 {
-                return WindowCaptureOutcome::Minimized;
+                return RawCaptureOutcome::Minimized;
             }
 
             let mut win_rect: RECT = std::mem::zeroed();
             if GetWindowRect(hwnd, &mut win_rect) == 0 {
-                return WindowCaptureOutcome::NotFound;
+                return RawCaptureOutcome::NotFound;
             }
 
             let raw_w = (win_rect.right - win_rect.left).max(0) as u32;
             let raw_h = (win_rect.bottom - win_rect.top).max(0) as u32;
             if raw_w < 16 || raw_h < 16 || raw_w > 16384 || raw_h > 16384 {
-                return WindowCaptureOutcome::NotFound;
+                return RawCaptureOutcome::NotFound;
             }
 
             // Compute DWM visible crop inset to strip invisible Windows 10/11 drop-shadow borders
@@ -412,44 +427,43 @@ mod win_impl {
             let crop_right = (win_rect.right - ext_rect.right).clamp(0, raw_w as i32 / 4) as u32;
             let crop_bottom = (win_rect.bottom - ext_rect.bottom).clamp(0, raw_h as i32 / 4) as u32;
 
-            let vis_w = raw_w
-                .saturating_sub(crop_left + crop_right)
-                .max(16)
-                .min(raw_w);
-            let vis_h = raw_h
-                .saturating_sub(crop_top + crop_bottom)
-                .max(16)
-                .min(raw_h);
+            let vis_w = raw_w.saturating_sub(crop_left.saturating_add(crop_right));
+            let vis_h = raw_h.saturating_sub(crop_top.saturating_add(crop_bottom));
+            let use_crop = (crop_left > 0 || crop_top > 0 || crop_right > 0 || crop_bottom > 0)
+                && vis_w >= 16
+                && vis_h >= 16
+                && crop_left.saturating_add(vis_w) <= raw_w
+                && crop_top.saturating_add(vis_h) <= raw_h;
 
             let hdc_screen = GetDC(std::ptr::null_mut());
             if hdc_screen.is_null() {
-                return WindowCaptureOutcome::NotFound;
+                return RawCaptureOutcome::NotFound;
             }
 
             let hdc_mem = CreateCompatibleDC(hdc_screen);
             if hdc_mem.is_null() {
                 ReleaseDC(std::ptr::null_mut(), hdc_screen);
-                return WindowCaptureOutcome::NotFound;
+                return RawCaptureOutcome::NotFound;
             }
 
             let h_bitmap = CreateCompatibleBitmap(hdc_screen, raw_w as i32, raw_h as i32);
             if h_bitmap.is_null() {
                 DeleteDC(hdc_mem);
                 ReleaseDC(std::ptr::null_mut(), hdc_screen);
-                return WindowCaptureOutcome::NotFound;
+                return RawCaptureOutcome::NotFound;
             }
 
             let old_obj = SelectObject(hdc_mem, h_bitmap as _);
 
             // Capture hardware-accelerated DWM surface even when occluded behind other windows
-            let mut captured = PrintWindow(hwnd, hdc_mem, PW_RENDERFULLCONTENT_FLAG);
-            if captured == 0 {
-                captured = PrintWindow(hwnd, hdc_mem, 0);
+            let mut captured = PrintWindow(hwnd, hdc_mem, PW_RENDERFULLCONTENT_FLAG) != 0;
+            if !captured {
+                captured = PrintWindow(hwnd, hdc_mem, 0) != 0;
             }
-            if captured == 0 {
+            if !captured {
                 let hdc_win = GetWindowDC(hwnd);
                 if !hdc_win.is_null() {
-                    let _ = BitBlt(
+                    captured = BitBlt(
                         hdc_mem,
                         0,
                         0,
@@ -459,7 +473,7 @@ mod win_impl {
                         0,
                         0,
                         SRCCOPY,
-                    );
+                    ) != 0;
                     ReleaseDC(hwnd, hdc_win);
                 }
             }
@@ -467,15 +481,31 @@ mod win_impl {
             // Unselect bitmap before GetDIBits per Win32 GDI contract
             SelectObject(hdc_mem, old_obj);
 
+            if !captured {
+                DeleteObject(h_bitmap as _);
+                DeleteDC(hdc_mem);
+                ReleaseDC(std::ptr::null_mut(), hdc_screen);
+                return RawCaptureOutcome::NotFound;
+            }
+
             let mut bmi: BITMAPINFO = std::mem::zeroed();
             bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
             bmi.bmiHeader.biWidth = raw_w as i32;
-            bmi.bmiHeader.biHeight = raw_h as i32; // bottom-up DIB
+            bmi.bmiHeader.biHeight = -(raw_h as i32); // Top-down DIB (no vertical flip)
             bmi.bmiHeader.biPlanes = 1;
             bmi.bmiHeader.biBitCount = 32;
             bmi.bmiHeader.biCompression = BI_RGB as u32;
 
-            let mut raw_bgra: Vec<u8> = vec![0u8; (raw_w * raw_h * 4) as usize];
+            let Some(raw_len) = (raw_w as usize)
+                .checked_mul(raw_h as usize)
+                .and_then(|n| n.checked_mul(4))
+            else {
+                DeleteObject(h_bitmap as _);
+                DeleteDC(hdc_mem);
+                ReleaseDC(std::ptr::null_mut(), hdc_screen);
+                return RawCaptureOutcome::NotFound;
+            };
+            let mut raw_bgra: Vec<u8> = vec![0u8; raw_len];
             let lines = GetDIBits(
                 hdc_screen,
                 h_bitmap,
@@ -492,67 +522,71 @@ mod win_impl {
             ReleaseDC(std::ptr::null_mut(), hdc_screen);
 
             if lines == 0 {
-                return WindowCaptureOutcome::NotFound;
+                return RawCaptureOutcome::NotFound;
             }
 
-            let clamp_max = max_target_width.clamp(320, 1920);
-            let (target_w, target_h) = if vis_w > clamp_max {
-                let scale = clamp_max as f32 / vis_w as f32;
-                (clamp_max, ((vis_h as f32 * scale).round() as u32).max(2))
+            let (src_bgra, src_w, src_h) = if !use_crop {
+                (raw_bgra, raw_w, raw_h)
             } else {
-                (vis_w, vis_h)
+                let mut cropped = Vec::with_capacity((vis_w as usize) * (vis_h as usize) * 4);
+                let src_stride = (raw_w as usize) * 4;
+                let row_bytes = (vis_w as usize) * 4;
+                let left_bytes = (crop_left as usize) * 4;
+                for ty in 0..vis_h as usize {
+                    let row_start = (crop_top as usize + ty) * src_stride + left_bytes;
+                    cropped.extend_from_slice(&raw_bgra[row_start..row_start + row_bytes]);
+                }
+                (cropped, vis_w, vis_h)
             };
 
-            let mut rgb_buffer = vec![0u8; (target_w * target_h * 3) as usize];
-            let x_ratio = (vis_w as u64 * 65536) / target_w as u64;
-            let y_ratio = (vis_h as u64 * 65536) / target_h as u64;
+            let Some((norm_bgra, out_w, out_h)) =
+                normalize_bgra_for_streaming(&src_bgra, src_w, src_h, max_target_width)
+            else {
+                return RawCaptureOutcome::NotFound;
+            };
 
-            for ty in 0..target_h {
-                let sample_vis_y = crop_top + (((ty as u64 * y_ratio) >> 16) as u32);
-                let sy = raw_h.saturating_sub(1).saturating_sub(sample_vis_y) as usize;
-                let src_row = sy * (raw_w as usize) * 4;
-                let dst_row = (ty as usize) * (target_w as usize) * 3;
+            let checksum = fnv1a_hash_64(&norm_bgra);
+            if prev_checksum == Some(checksum) {
+                return RawCaptureOutcome::Unchanged {
+                    checksum,
+                    capture_engine: "DWM_WINDOW",
+                };
+            }
 
-                for tx in 0..target_w {
-                    let sx = (crop_left as usize) + (((tx as u64 * x_ratio) >> 16) as usize);
-                    let src_idx = src_row + sx * 4;
-                    let dst_idx = dst_row + (tx as usize) * 3;
+            RawCaptureOutcome::Frame(RawBgraFrame {
+                bgra: norm_bgra,
+                width: out_w,
+                height: out_h,
+                checksum,
+                capture_engine: "DWM_WINDOW",
+            })
+        }
+    }
 
-                    rgb_buffer[dst_idx] = raw_bgra[src_idx + 2];
-                    rgb_buffer[dst_idx + 1] = raw_bgra[src_idx + 1];
-                    rgb_buffer[dst_idx + 2] = raw_bgra[src_idx];
+    pub fn capture_window_jpeg(
+        hwnd_id: &str,
+        max_target_width: u32,
+        jpeg_quality: u8,
+        prev_checksum: Option<u64>,
+    ) -> WindowCaptureOutcome {
+        use super::super::dxgi_capture::{encode_bgra_to_jpeg, RawCaptureOutcome};
+
+        match capture_window_raw_bgra(hwnd_id, max_target_width, prev_checksum) {
+            RawCaptureOutcome::Frame(f) => {
+                if let Some(jpeg_bytes) = encode_bgra_to_jpeg(&f.bgra, f.width, f.height, jpeg_quality) {
+                    WindowCaptureOutcome::Frame {
+                        jpeg_bytes,
+                        width: f.width,
+                        height: f.height,
+                        checksum: f.checksum,
+                    }
+                } else {
+                    WindowCaptureOutcome::NotFound
                 }
             }
-
-            let checksum = fnv1a_hash_64(&rgb_buffer);
-            if prev_checksum == Some(checksum) {
-                return WindowCaptureOutcome::Unchanged { checksum };
-            }
-
-            let mut jpeg_bytes = Vec::with_capacity((target_w * target_h / 4) as usize);
-            let mut writer = Cursor::new(&mut jpeg_bytes);
-            let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(
-                &mut writer,
-                jpeg_quality.clamp(40, 95),
-            );
-            if encoder
-                .encode(
-                    &rgb_buffer,
-                    target_w,
-                    target_h,
-                    image::ExtendedColorType::Rgb8,
-                )
-                .is_err()
-            {
-                return WindowCaptureOutcome::NotFound;
-            }
-
-            WindowCaptureOutcome::Frame {
-                jpeg_bytes,
-                width: target_w,
-                height: target_h,
-                checksum,
-            }
+            RawCaptureOutcome::Unchanged { checksum, .. } => WindowCaptureOutcome::Unchanged { checksum },
+            RawCaptureOutcome::Minimized => WindowCaptureOutcome::Minimized,
+            RawCaptureOutcome::NotFound => WindowCaptureOutcome::NotFound,
         }
     }
 
@@ -863,6 +897,23 @@ pub fn list_capturable_windows(displays_override: Option<Vec<NativeDisplayInfo>>
     }
 }
 
+pub fn capture_window_raw_bgra(
+    hwnd_id: &str,
+    max_target_width: u32,
+    prev_checksum: Option<u64>,
+) -> super::dxgi_capture::RawCaptureOutcome {
+    #[cfg(windows)]
+    {
+        return win_impl::capture_window_raw_bgra(hwnd_id, max_target_width, prev_checksum);
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = (hwnd_id, max_target_width, prev_checksum);
+        super::dxgi_capture::RawCaptureOutcome::NotFound
+    }
+}
+
 pub fn capture_window_frame_jpeg(
     hwnd_id: &str,
     max_target_width: u32,
@@ -1011,12 +1062,14 @@ pub fn recall_stray_windows_to_primary(displays: &[NativeDisplayInfo]) -> Result
         .find(|d| d.os_index == 1)
         .or_else(|| displays.first());
 
+    #[allow(unused_variables, unused_mut)]
     let (px, py, pw, ph) = if let Some(b) = primary.and_then(|p| p.bounds.as_ref()) {
         (b.x, b.y, b.width, b.height)
     } else {
         (0, 0, 1920, 1080)
     };
 
+    #[allow(unused_mut)]
     let mut rescued = 0usize;
     for win in windows {
         // Pull external stage display windows (os_index > 1) AND windows left stranded in ghost/unplugged monitor coordinates

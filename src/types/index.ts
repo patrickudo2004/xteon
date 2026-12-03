@@ -1,5 +1,5 @@
 export type AppMode = 'PLANNER' | 'LIVE_MAP' | 'LIVE' | 'STAGE_DISPLAYS';
-export type ThemeMode = 'DARK_FOH' | 'DAYLIGHT' | 'BROADCAST';
+export type ThemeMode = 'DARK_FOH' | 'PURE_BLACK' | 'DAYLIGHT' | 'BROADCAST';
 
 export type PortType = 
   | 'INTERNAL_DISPLAY'
@@ -12,7 +12,13 @@ export type PortType =
   | 'HDBASET_CAT6' 
   | 'FIBER_HDMI' 
   | 'USB_C_DP' 
+  | 'USB_UVC'
   | 'NDI_GBE' 
+  | 'DANTE_AES67'
+  | 'XLR_AUDIO'
+  | 'ETHERNET_1G'
+  | 'ETHERNET_10G'
+  | 'DMX_ARTNET'
   | 'WIRELESS'
   | 'VIRTUAL'
   | 'VGA_LEGACY';
@@ -26,7 +32,16 @@ export interface PortDefinition {
   connectedEdgeId?: string;
 }
 
-export type DeviceCategory = 'SOURCE' | 'SWITCHER' | 'DISTRIBUTION' | 'CONVERTER' | 'PROCESSOR' | 'SINK';
+export type DeviceCategory =
+  | 'SOURCE'
+  | 'SWITCHER'
+  | 'DISTRIBUTION'
+  | 'CONVERTER'
+  | 'PROCESSOR'
+  | 'SINK'
+  | 'AUDIO'
+  | 'NETWORK'
+  | 'CONTROL';
 
 export type DeviceType = 
   // Sources
@@ -36,6 +51,8 @@ export type DeviceType =
   | 'CAMERA_PTZ'
   | 'PLAYBACK_RECORDER'
   | 'WIRELESS_GATEWAY'
+  | 'CAPTURE_CARD_USB'
+  | 'CAPTURE_CARD_PCIE'
   // Switchers
   | 'SEAMLESS_SWITCHER'
   | 'PRODUCTION_SWITCHER'
@@ -68,7 +85,46 @@ export type DeviceType =
   | 'CONFIDENCE_MONITOR'
   | 'FOYER_DISPLAY'
   | 'STUDIO_MULTIVIEW'
-  | 'STREAMING_ENCODER';
+  | 'STREAMING_ENCODER'
+  | 'STAGE_TIMER_DISPLAY'
+  // Audio & DSP
+  | 'DIGITAL_MIXER'
+  | 'DANTE_STAGEBOX'
+  | 'AUDIO_INTERFACE'
+  | 'PA_DELAY_TOWER'
+  | 'IEM_WIRELESS_RACK'
+  // AV-over-IP & Networking
+  | 'AV_NETWORK_SWITCH'
+  | 'NDI_ENCODER_DECODER'
+  | 'STAGE_WIFI_AP'
+  // Show Control & Comms
+  | 'STREAM_DECK_CONTROL'
+  | 'LIGHTING_CONSOLE'
+  | 'INTERCOM_BASE'
+  // User-Defined Custom Hardware
+  | 'CUSTOM_GEAR';
+
+export interface CustomHardwareTemplate {
+  id: string;
+  label: string;
+  customModelName: string;
+  category: DeviceCategory;
+  desc: string;
+  inputPorts: PortDefinition[];
+  outputPorts: PortDefinition[];
+  createdAt: string;
+}
+
+export interface DiscoveredLanDevice {
+  id: string;
+  name: string;
+  protocol: 'NDI' | 'DANTE' | 'AIRPLAY' | 'OSC' | 'COMPANION' | 'PJLINK' | 'AV_IP';
+  serviceType: string;
+  ip: string;
+  port: number;
+  hostName: string;
+  details: string;
+}
 
 export interface LEDWallParams {
   cabinetPitchMm: number; // e.g. 2.6, 2.97, 3.91
@@ -80,6 +136,26 @@ export interface LEDWallParams {
   totalHeightMm: number;
   totalPixels: number;
   requiredPorts: number;
+}
+
+export interface MediaAttachment {
+  id: string;
+  name: string;
+  caption?: string;
+  dataUrl: string;
+  thumbnailUrl?: string;
+  width?: number;
+  height?: number;
+  sizeBytes?: number;
+  addedAt: string;
+}
+
+export interface AppToast {
+  id: string;
+  title: string;
+  message?: string;
+  tone: 'SUCCESS' | 'INFO' | 'WARN' | 'ERROR';
+  filePath?: string;
 }
 
 export interface DeviceNodeData {
@@ -96,6 +172,7 @@ export interface DeviceNodeData {
   colorDepthBits?: number;
   ledParams?: LEDWallParams;
   notes?: string;
+  photos?: MediaAttachment[];
   matchedLiveDisplayId?: string;
   convergenceStatus?: 'UNLINKED' | 'MATCHED' | 'MISMATCH_RES' | 'STANDBY';
   [key: string]: unknown;
@@ -103,6 +180,7 @@ export interface DeviceNodeData {
 
 export interface CableEdgeData {
   id: string;
+  cableTag?: string;
   sourceNodeId: string;
   sourcePortId: string;
   targetNodeId: string;
@@ -112,6 +190,8 @@ export interface CableEdgeData {
   calculatedBandwidthGbps: number;
   status: 'VALID' | 'WARNING_DISTANCE' | 'ERROR_BANDWIDTH';
   warningMessage?: string;
+  notes?: string;
+  photos?: MediaAttachment[];
   [key: string]: unknown;
 }
 
@@ -143,7 +223,7 @@ export type CameraCategory = 'EXTERNAL_PRO' | 'INTERNAL_WEBCAM' | 'VIRTUAL_BRIDG
 export interface LiveCamera {
   id: string; // MediaDeviceInfo deviceId
   name: string; // Hardware name / label e.g. "Iriun Webcam"
-  customAlias: string; // User alias e.g. "Pastor Center Stage Cam"
+  customAlias: string; // User alias e.g. "Presenter Center Stage Cam"
   stageZone: string; // e.g. "Auditorium Back"
   portType: PortType; // 'WIRELESS', 'USB_C_DP', 'SDI_3G', 'HDMI_2_0', 'NDI_GBE'
   category: CameraCategory;
@@ -299,6 +379,7 @@ export interface StageWhisperPayload {
 
 export type StageLinkSourceMode = 'WINDOW' | 'DISPLAY';
 export type StageSplitLayout = 'SIDE_70_30' | 'SIDE_50_50' | 'TOP_BOTTOM' | 'PIP_CORNER';
+export type StageTransportMode = 'AUTO' | 'WEBRTC' | 'CANVAS_WS';
 
 export interface StageLinkSlot {
   id: string;
@@ -313,15 +394,25 @@ export interface StageLinkSlot {
   target_fps: number;
   max_width: number;
   jpeg_quality: number;
+  transport_mode?: StageTransportMode;
+  active_transport?: 'WEBRTC_H264' | 'WS_CANVAS' | 'STANDBY' | string;
+  capture_engine?: 'DXGI_GPU' | 'DWM_GDI' | 'DWM_WINDOW' | 'STANDBY' | string;
   is_frozen: boolean;
   is_blackout: boolean;
   is_flashing: boolean;
   active_whisper?: StageWhisperPayload | null;
   connected_clients: number;
+  webrtc_peers?: number;
   source_minimized: boolean;
   source_missing: boolean;
   live_fps: number;
+  rx_fps?: number;
   last_frame_kb: number;
+  capture_ms?: number;
+  encode_ms?: number;
+  glass_latency_ms?: number;
+  output_width?: number;
+  output_height?: number;
   preview_data_url?: string | null;
 }
 
@@ -337,6 +428,7 @@ export interface UpsertStageSlotInput {
   split_layout?: StageSplitLayout | null;
   target_fps?: number;
   max_width?: number;
+  transport_mode?: StageTransportMode;
 }
 
 export interface ConnectedReceiver {

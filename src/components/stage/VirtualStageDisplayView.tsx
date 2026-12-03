@@ -70,7 +70,7 @@ export const VirtualStageDisplayView: React.FC = () => {
               XTEON VIRTUAL EXTENDED DISPLAY (DISPLAY 2)
             </div>
             <div className="text-[11px] text-slate-400 font-sans">
-              Stage Confidence Monitor • Streaming Live to Pulpit Receivers
+              Stage Confidence Monitor • Streaming Live to Stage Receivers
             </div>
           </div>
         </div>

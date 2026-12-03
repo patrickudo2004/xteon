@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRigStore } from '../../store/useRigStore';
 import {
   X,
@@ -30,6 +30,15 @@ export const SettingsModal: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
     'AUDIO' | 'DISPLAYS' | 'PERFORMANCE' | 'PRIVACY' | 'INTEGRATIONS' | 'LEGAL'
   >('AUDIO');
+
+  useEffect(() => {
+    if (!settingsModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSettingsModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [settingsModalOpen, setSettingsModalOpen]);
 
   if (!settingsModalOpen) return null;
 
@@ -98,7 +107,7 @@ export const SettingsModal: React.FC = () => {
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-6 font-mono text-xs flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto min-h-0 space-y-6 font-mono text-xs flex-1">
           {/* TAB 1: AUDIO */}
           {activeTab === 'AUDIO' && (
             <div className="space-y-5">
@@ -348,7 +357,7 @@ export const SettingsModal: React.FC = () => {
                       StageLink & Mobile Companion Security Gate
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      QR scans auto-pair securely; manual IP visitors on shared church Wi-Fi must enter your live PIN.
+                      QR scans auto-pair securely; manual IP visitors on shared venue Wi-Fi must enter your live PIN.
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer shrink-0">
@@ -417,7 +426,7 @@ export const SettingsModal: React.FC = () => {
                   <ul className="list-disc list-inside space-y-0.5 text-[10px] text-[var(--text-muted)]">
                     <li><strong className="text-[var(--text-primary)]">Emergency Master Blackout:</strong> Instant blanking of stage displays & StageLink tablets</li>
                     <li><strong className="text-[var(--text-primary)]">Flash Screen / StageLink:</strong> Momentary high-visibility identification flash</li>
-                    <li><strong className="text-[var(--text-primary)]">Stage Whisper API:</strong> Push silent countdown/wrap-up alerts to pulpit tablets</li>
+                    <li><strong className="text-[var(--text-primary)]">Stage Whisper API:</strong> Push silent countdown/wrap-up alerts to stage &amp; speaker tablets</li>
                     <li><strong className="text-[var(--text-primary)]">Window Recall:</strong> Pull stray desktop windows back to FOH primary display</li>
                   </ul>
                 </div>
@@ -475,7 +484,7 @@ export const SettingsModal: React.FC = () => {
                       ProPresenter 7 REST API Synchronizer
                     </div>
                     <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      Detects active worship lyric, audience, and stage confidence screens.
+                      Detects active lyric, presentation, audience, and stage confidence screens.
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer shrink-0">

@@ -134,13 +134,31 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
       background: #000;
       overflow: hidden;
     }
-    .stream-img {
+    .stream-surface {
       width: 100%;
       height: 100%;
       object-fit: contain;
+      display: block;
+    }
+    #nosleep-video {
+      position: fixed;
+      left: max(10px, env(safe-area-inset-left));
+      bottom: max(10px, env(safe-area-inset-bottom));
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      object-fit: cover;
+      z-index: 33;
+      pointer-events: none;
+      opacity: 0.72;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+      background: #064E3B;
       display: none;
     }
-    .fit-cover .stream-img { object-fit: cover; }
+    #nosleep-video.video-active {
+      display: block;
+    }
+    .fit-cover .stream-surface { object-fit: cover; }
 
     /* Stage Brightness Dimmer Veil */
     #dimmer-veil {
@@ -390,9 +408,12 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
   <div id="viewport-root" onclick="handleCanvasTap(event)">
     <div id="stage-rotator" class="layout-single">
       <div id="pane-primary" class="stream-pane">
-        <img id="img-primary" class="stream-img" alt="Stage Stream" />
+        <video id="webrtc-video" class="stream-surface" playsinline webkit-playsinline muted autoplay style="display:none;"></video>
+        <canvas id="stage-canvas" class="stream-surface" width="1280" height="720"></canvas>
       </div>
     </div>
+    <canvas id="wake-pulse-canvas" width="24" height="24" style="position:fixed;left:-9999px;top:-9999px;width:24px;height:24px;"></canvas>
+    <video id="nosleep-video" playsinline webkit-playsinline muted autoplay></video>
 
     <div id="standby-card">
       <div id="conn-pill" class="status-pill"><span class="dot"></span><span id="conn-label">CONNECTING STAGELINK...</span></div>
@@ -406,16 +427,14 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
     <div style="width:min(92vw,400px);background:#121726;border:2px solid #06B6D4;border-radius:24px;padding:28px 24px;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,0.8),0 0 32px rgba(6,182,212,0.25);display:flex;flex-direction:column;align-items:center;gap:14px;">
       <div style="width:58px;height:58px;border-radius:18px;background:rgba(6,182,212,0.15);border:1.5px solid #06B6D4;display:flex;align-items:center;justify-content:center;font-size:28px;">📱</div>
       <div style="font-size:18px;font-weight:900;color:#F8FAFC;letter-spacing:0.5px;">LOCK STAGE DISPLAY</div>
-      <div style="font-size:12px;color:#94A3B8;line-height:1.5;">Tap anywhere to enter Fullscreen and lock the screen awake. This prevents iPads, tablets, and phones from going dim during the service or event.</div>
+      <div style="font-size:12px;color:#94A3B8;line-height:1.5;">Tap anywhere to start real-time hardware video playback &amp; keep this screen awake during your live event.</div>
       <button style="width:100%;min-height:50px;border-radius:14px;background:linear-gradient(135deg,#06B6D4,#2563EB);border:none;color:#000;font-size:14px;font-weight:900;letter-spacing:0.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 8px 24px rgba(6,182,212,0.4);">
         ⚡ TAP TO ACTIVATE STAY-AWAKE
       </button>
-      <div style="font-size:10px;font-family:ui-monospace,monospace;color:#64748B;">WORKS ON ALL MOBILE & DESKTOP BROWSERS OVER LOCAL WI-FI</div>
+      <div style="font-size:10px;font-family:ui-monospace,monospace;color:#64748B;">LIVE VIDEO STREAM WAKE ENGINE • ZERO INSTALL</div>
     </div>
   </div>
 
-  <canvas id="heartbeat-canvas" width="2" height="2" style="position:fixed;top:-10px;left:-10px;opacity:0.01;pointer-events:none;"></canvas>
-  <video id="nosleep-video" playsinline webkit-playsinline loop muted style="position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;z-index:-10;"></video>
   <div id="dimmer-veil"></div>
   <div id="blackout-curtain" onclick="handleCanvasTap(event)"></div>
 
@@ -444,9 +463,9 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:6px;">
-      <div id="stayawake-indicator" style="font-size:10px;font-family:ui-monospace,monospace;font-weight:bold;color:#10B981;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);padding:3px 8px;border-radius:999px;display:none;align-items:center;gap:5px;">
-        <span style="width:6px;height:6px;border-radius:50%;background:#10B981;"></span>
-        <span>AWAKE LOCKED</span>
+      <div id="stayawake-indicator" style="font-size:10px;font-family:ui-monospace,monospace;font-weight:bold;color:#F59E0B;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.4);padding:3px 8px;border-radius:999px;display:none;align-items:center;gap:5px;">
+        <span style="width:6px;height:6px;border-radius:50%;background:#F59E0B;"></span>
+        <span>TAP TO LOCK AWAKE</span>
       </div>
       <button class="ctrl-btn" onclick="toggleTheme()" id="btn-theme" title="Toggle Light / Dark Mode">🌙 Dark</button>
       <button class="ctrl-btn" onclick="goDirector()" title="Switch to FOH Walk-the-Room Controller">🎛️ FOH Remote</button>
@@ -480,14 +499,17 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
   <script>
     const SLOT_ID = "__SLOT_ID__";
     const params = new URLSearchParams(window.location.search);
-    let authKey = params.get('key') || localStorage.getItem('xteon_auth_key') || '';
+    function safeStorageGet(k, fallback) {
+      try { return localStorage.getItem(k) || fallback; } catch (e) { return fallback; }
+    }
+    let authKey = params.get('key') || safeStorageGet('xteon_auth_key', '');
     if (params.get('key')) {
       try { localStorage.setItem('xteon_auth_key', authKey); } catch (e) {}
     }
 
     let clientCid = params.get('cid') || '';
     try {
-      if (!clientCid) clientCid = localStorage.getItem('xteon_stage_cid') || '';
+      if (!clientCid) clientCid = safeStorageGet('xteon_stage_cid', '');
       if (!clientCid) {
         clientCid = 'dev-' + Math.random().toString(36).substring(2, 9);
       }
@@ -513,7 +535,7 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
 
     // Restore saved theme
     (function initTheme() {
-      const saved = localStorage.getItem('xteon_web_theme') || 'dark';
+      const saved = safeStorageGet('xteon_web_theme', 'dark');
       applyTheme(saved);
     })();
 
@@ -562,83 +584,168 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
       }, 4500);
     }
 
+    let stageCanvas = document.getElementById('stage-canvas');
+    let stageCtx = stageCanvas ? stageCanvas.getContext('2d', { alpha: false, desynchronized: true }) : null;
+    let webrtcVideo = document.getElementById('webrtc-video');
+    let wakePulseCanvas = document.getElementById('wake-pulse-canvas');
+    let wakePulseCtx = wakePulseCanvas ? wakePulseCanvas.getContext('2d') : null;
+    let captureMediaStream = null;
+    let frameDecoding = false;
+    let pendingFramePacket = null;
+    let lastFrameDrawTs = 0;
+    let rxFramesWindow = 0;
+    let rxFpsMeasured = 0;
+    let rxWindowStart = Date.now();
+    let latestSlotMeta = null;
+
+    // Phase C: Ultra-Low-Latency WebRTC H.264 + Clock-Synced Millisecond Telemetry State
+    let pc = null;
+    let activeTransport = 'WS_CANVAS'; // 'WEBRTC_H264' | 'WS_CANVAS'
+    let desiredTransportMode = 'AUTO'; // 'AUTO' | 'WEBRTC' | 'CANVAS_WS'
+    let webrtcNegotiating = false;
+    let webrtcFailedForSession = false;
+    let permanentlyClosed = false;
+    let webrtcWatchdogTimer = null;
+    let webrtcDisconnectTimer = null;
+    let webrtcStatsTimer = null;
+    let clockSyncTimer = null;
+    let telemetryReportTimer = null;
+    let clockOffsetMs = 0;
+    let clockSynced = false;
+    let networkRttMs = 0;
+    let liveHostCaptureMs = 0;
+    let liveHostEncodeMs = 0;
+    let glassLatencyMs = 0;
+    let prevJitterDelaySum = 0;
+    let prevJitterEmitted = 0;
+    let prevFramesDecoded = 0;
+    let webrtcStallTicks = 0;
+    let webrtcDims = '';
+
+    function drawWakePulseFrame(phase) {
+      if (!wakePulseCtx || !wakePulseCanvas) return;
+      const g = 140 + Math.round(90 * Math.abs(Math.sin(phase)));
+      wakePulseCtx.fillStyle = '#064E3B';
+      wakePulseCtx.fillRect(0, 0, 24, 24);
+      wakePulseCtx.fillStyle = 'rgb(16,' + g + ',129)';
+      wakePulseCtx.beginPath();
+      wakePulseCtx.arc(12, 12, 8, 0, Math.PI * 2);
+      wakePulseCtx.fill();
+    }
+
+    function updateAwakeBadgeUI() {
+      const vid = document.getElementById('nosleep-video');
+      const hasApiLock = Boolean(wakeLockObj && !wakeLockObj.released);
+      const hasNoSleepVideoLock = Boolean(vid && vid.srcObject && !vid.paused && vid.readyState >= 2);
+      const hasWebRtcVideoLock = Boolean(webrtcVideo && webrtcVideo.srcObject && !webrtcVideo.paused && webrtcVideo.readyState >= 2);
+      const hasLiveVideoLock = hasNoSleepVideoLock || hasWebRtcVideoLock;
+      keepAwakeActive = hasApiLock || hasLiveVideoLock;
+
+      const ind = document.getElementById('stayawake-indicator');
+      const btn = document.getElementById('btn-stage-lock');
+      if (ind) {
+        ind.style.display = 'flex';
+        if (hasApiLock && hasLiveVideoLock) {
+          ind.style.color = '#10B981';
+          ind.style.background = 'rgba(16,185,129,0.16)';
+          ind.style.borderColor = 'rgba(16,185,129,0.35)';
+          ind.innerHTML = '<span style="width:6px;height:6px;border-radius:50%;background:#10B981;"></span><span>AWAKE LOCKED</span>';
+        } else if (hasLiveVideoLock) {
+          ind.style.color = '#10B981';
+          ind.style.background = 'rgba(16,185,129,0.16)';
+          ind.style.borderColor = 'rgba(16,185,129,0.35)';
+          ind.innerHTML = '<span style="width:6px;height:6px;border-radius:50%;background:#10B981;"></span><span>AWAKE (LIVE VIDEO)</span>';
+        } else if (hasApiLock) {
+          ind.style.color = '#10B981';
+          ind.style.background = 'rgba(16,185,129,0.16)';
+          ind.style.borderColor = 'rgba(16,185,129,0.35)';
+          ind.innerHTML = '<span style="width:6px;height:6px;border-radius:50%;background:#10B981;"></span><span>AWAKE (API)</span>';
+        } else {
+          ind.style.color = '#F59E0B';
+          ind.style.background = 'rgba(245,158,11,0.16)';
+          ind.style.borderColor = 'rgba(245,158,11,0.4)';
+          ind.innerHTML = '<span style="width:6px;height:6px;border-radius:50%;background:#F59E0B;"></span><span>TAP TO LOCK AWAKE</span>';
+        }
+      }
+      if (btn) {
+        btn.classList.toggle('active-ok', keepAwakeActive);
+        btn.textContent = keepAwakeActive ? '🟢 Stay-Awake Verified' : '⚡ Tap to Lock Awake';
+      }
+    }
+
     async function requestWakeLockSafe() {
-      // 1. W3C Screen Wake Lock (Secure HTTPS / Localhost)
+      // 1. W3C Screen Wake Lock API (works on HTTPS / localhost / installed PWA)
       try {
         if ('wakeLock' in navigator && (!wakeLockObj || wakeLockObj.released)) {
           wakeLockObj = await navigator.wakeLock.request('screen');
           wakeLockObj.addEventListener('release', () => {
             wakeLockObj = null;
+            updateAwakeBadgeUI();
           });
         }
       } catch (e) {}
 
-      // 2. Universal Inline Video NoSleep Engine (Works on ALL mobile browsers including iOS Safari & Android Chrome over HTTP)
+      // 2. Decoupled Visible Hardware Wake-Lock <video> (keeps phone/tablet 100% awake over HTTP without adding latency to live #stage-canvas!)
       try {
         const vid = document.getElementById('nosleep-video');
-        if (vid) {
+        if (vid && wakePulseCanvas && typeof wakePulseCanvas.captureStream === 'function') {
+          drawWakePulseFrame(0.5);
+          if (!captureMediaStream) {
+            captureMediaStream = wakePulseCanvas.captureStream(6);
+          }
+          if (vid.srcObject !== captureMediaStream) {
+            vid.srcObject = captureMediaStream;
+          }
           vid.setAttribute('playsinline', '');
           vid.setAttribute('webkit-playsinline', '');
           vid.muted = true;
-          vid.loop = true;
-          if (!vid.src && !vid.srcObject) {
-            // Valid minimal looping MP4 video data URI (250 bytes)
-            vid.src = 'data:video/mp4;base64,AAAAHGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAAIZnJlZQAAAsVmdatAAACrgYF//+13wEB42dpdAAAACltZGF0AGBAbm9zbGVlcAAAAAAAAAAAAAAAEAAAAAAABAAAAAAACv//AAAAFnVoZHIBAAEAAAABAAABAAIAAAAAAAAVc3RzYwAAAAAAAAABAAAAAQAAAAEAAAAUc3RzenAAAAAAAAAEAAAABAAAABRzdGNvAAAAAAAAAAEAAAA4AAAAY3N0dHMAAAAAAAAAAQAAAAEAAAAU';
+          // Make the visible wake-lock dot active BEFORE play() so mobile compositors honor hardware wake lock
+          vid.classList.add('video-active');
+          const playPromise = vid.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            await playPromise.catch(() => {
+              vid.classList.remove('video-active');
+            });
           }
-          const p = vid.play();
-          if (p && p.catch) p.catch(() => {});
         }
       } catch (e) {}
 
-      // 3. Silent WebAudio oscillator fallback
-      try {
-        if (!keepAwakeAudioCtx) {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (Ctx) {
-            keepAwakeAudioCtx = new Ctx();
-            const osc = keepAwakeAudioCtx.createOscillator();
-            const gain = keepAwakeAudioCtx.createGain();
-            gain.gain.value = 0.00001;
-            osc.connect(gain);
-            gain.connect(keepAwakeAudioCtx.destination);
-            osc.start();
-          }
-        } else if (keepAwakeAudioCtx.state === 'suspended') {
-          await keepAwakeAudioCtx.resume();
-        }
-      } catch (e) {}
+      updateAwakeBadgeUI();
     }
 
-    // Auto-engage keep-awake on ANY touch, click, scroll or keypress across window
-    ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(evt => {
+    // Re-arm keep-awake & resume autoplay-blocked WebRTC video on user interaction / visibility recovery
+    ['touchstart', 'pointerdown', 'click', 'keydown'].forEach(evt => {
       window.addEventListener(evt, () => {
-        requestWakeLockSafe();
+        if (!keepAwakeActive) requestWakeLockSafe();
+        if (webrtcVideo && webrtcVideo.srcObject && webrtcVideo.paused) {
+          webrtcVideo.play().catch(() => {});
+        }
       }, { passive: true });
     });
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         requestWakeLockSafe();
+        if (webrtcVideo && webrtcVideo.srcObject && webrtcVideo.paused) {
+          webrtcVideo.play().catch(() => {});
+        }
       }
     });
 
-    // Auto-engage immediately on script initialization
-    requestWakeLockSafe();
-
+    // Periodic Stay-Awake pulse & honest watchdog (runs decoupled from main video canvas!)
     let heartbeatTimer = null;
+    let wakePhase = 0;
     function startSurfaceHeartbeat() {
       if (heartbeatTimer) return;
-      const cvs = document.getElementById('heartbeat-canvas');
-      if (!cvs) return;
-      const ctx = cvs.getContext('2d');
-      let flip = false;
       heartbeatTimer = setInterval(() => {
-        if (ctx) {
-          ctx.fillStyle = flip ? '#000000' : '#010101';
-          ctx.fillRect(0, 0, 2, 2);
-          flip = !flip;
+        wakePhase += 0.45;
+        drawWakePulseFrame(wakePhase);
+        const vid = document.getElementById('nosleep-video');
+        if (vid && vid.srcObject && vid.paused) {
+          vid.play().catch(() => {});
         }
-      }, 1000);
+        updateAwakeBadgeUI();
+      }, 250);
     }
 
     async function dismissStayAwakeSplash(ev) {
@@ -654,22 +761,19 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
         }
       } catch (err) {}
 
+      if (webrtcVideo && webrtcVideo.srcObject && webrtcVideo.paused) {
+        webrtcVideo.play().catch(() => {});
+      }
       await requestWakeLockSafe();
       startSurfaceHeartbeat();
-
-      const ind = document.getElementById('stayawake-indicator');
-      if (ind) ind.style.display = 'flex';
-      const btn = document.getElementById('btn-stage-lock');
-      if (btn) {
-        btn.classList.add('active-ok');
-        btn.textContent = '🟢 Stage Awake Active';
-      }
     }
 
     async function engageStageMode() {
+      if (webrtcVideo && webrtcVideo.srcObject && webrtcVideo.paused) {
+        webrtcVideo.play().catch(() => {});
+      }
       await requestWakeLockSafe();
       startSurfaceHeartbeat();
-      const btn = document.getElementById('btn-stage-lock');
       try {
         const el = document.documentElement;
         if (!document.fullscreenElement && !document.webkitFullscreenElement) {
@@ -680,10 +784,7 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
           else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
         }
       } catch (e) {}
-      btn.classList.add('active-ok');
-      btn.textContent = '🟢 Stage Awake Active';
-      const ind = document.getElementById('stayawake-indicator');
-      if (ind) ind.style.display = 'flex';
+      updateAwakeBadgeUI();
       scheduleHudAutoHide();
     }
 
@@ -744,12 +845,324 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
       fetch('/api/stagelink/slots/' + encodeURIComponent(SLOT_ID) + '/whisper/clear?key=' + encodeURIComponent(authKey), { method: 'POST' }).catch(() => {});
     }
 
+    function refreshMetaTelemetryBar() {
+      const bar = document.getElementById('slot-meta-bar');
+      if (!bar) return;
+      const slot = latestSlotMeta;
+      const label = slot ? ((slot.is_frozen ? '❄️ FROZEN • ' : '') + (slot.primary_source_label || slot.source_mode)) : 'Live Stream';
+      const transportTag = activeTransport === 'WEBRTC_H264' ? '⚡ WebRTC H.264' : 'Direct Canvas';
+      const dims = activeTransport === 'WEBRTC_H264' && webrtcDims
+        ? webrtcDims
+        : (hasFrame && stageCanvas ? (stageCanvas.width + '×' + stageCanvas.height) : (slot ? (slot.max_width + 'w') : ''));
+      const fpsStr = rxFpsMeasured > 0 ? (rxFpsMeasured + ' FPS') : (slot ? (slot.target_fps + ' FPS target') : '');
+      const latStr = glassLatencyMs > 0
+        ? (glassLatencyMs + 'ms G2G')
+        : (slot && slot.capture_ms ? (slot.capture_ms + 'ms host') : '');
+      bar.textContent = [transportTag, label, dims, fpsStr, latStr].filter(Boolean).join(' • ');
+    }
+
+    function sendWsJson(obj) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try { ws.send(JSON.stringify(obj)); } catch (e) {}
+      }
+    }
+
+    function teardownWebRtc(notifyServerInactive) {
+      if (webrtcWatchdogTimer) { clearTimeout(webrtcWatchdogTimer); webrtcWatchdogTimer = null; }
+      if (webrtcDisconnectTimer) { clearTimeout(webrtcDisconnectTimer); webrtcDisconnectTimer = null; }
+      if (webrtcStatsTimer) { clearInterval(webrtcStatsTimer); webrtcStatsTimer = null; }
+      const hadPc = Boolean(pc);
+      const wasNegotiating = webrtcNegotiating;
+      const wasWebRtc = activeTransport === 'WEBRTC_H264';
+      webrtcNegotiating = false;
+      if (pc) {
+        try {
+          pc.ontrack = null;
+          pc.onconnectionstatechange = null;
+          pc.oniceconnectionstatechange = null;
+          pc.onicegatheringstatechange = null;
+          pc.close();
+        } catch (e) {}
+        pc = null;
+      }
+      if (webrtcVideo) {
+        try {
+          webrtcVideo.onplaying = null;
+          webrtcVideo.onloadeddata = null;
+          webrtcVideo.pause();
+          webrtcVideo.srcObject = null;
+        } catch (e) {}
+        webrtcVideo.style.display = 'none';
+      }
+      if (stageCanvas) stageCanvas.style.display = 'block';
+      activeTransport = 'WS_CANVAS';
+      webrtcDims = '';
+      if (notifyServerInactive && (hadPc || wasWebRtc || wasNegotiating)) {
+        sendWsJson({ type: 'webrtc_active', active: false });
+      }
+      refreshMetaTelemetryBar();
+    }
+
+    function activateWebRtcSurface() {
+      if (!webrtcVideo || !pc) return;
+      // H5 FIX: Only hide Direct Canvas & pause WS frames once <video> is ACTUALLY playing (not autoplay-paused on iOS Low Power Mode)
+      if (webrtcVideo.paused || webrtcVideo.readyState < 2 || webrtcVideo.videoWidth === 0) return;
+      if (webrtcWatchdogTimer) { clearTimeout(webrtcWatchdogTimer); webrtcWatchdogTimer = null; }
+      webrtcNegotiating = false;
+      pendingFramePacket = null;
+      activeTransport = 'WEBRTC_H264';
+      webrtcDims = webrtcVideo.videoWidth + '×' + webrtcVideo.videoHeight;
+      webrtcVideo.style.display = 'block';
+      if (stageCanvas) stageCanvas.style.display = 'none';
+      if (!hasFrame) {
+        hasFrame = true;
+        document.getElementById('standby-card').style.display = 'none';
+        scheduleHudAutoHide();
+        requestWakeLockSafe();
+      }
+      sendWsJson({ type: 'webrtc_active', active: true });
+      refreshMetaTelemetryBar();
+      updateAwakeBadgeUI();
+      startWebRtcStatsLoop();
+    }
+
+    function startWebRtcStatsLoop() {
+      if (webrtcStatsTimer) clearInterval(webrtcStatsTimer);
+      prevJitterDelaySum = 0;
+      prevJitterEmitted = 0;
+      prevFramesDecoded = 0;
+      webrtcStallTicks = 0;
+      webrtcStatsTimer = setInterval(async () => {
+        if (!pc || activeTransport !== 'WEBRTC_H264') return;
+        // If iOS/browser paused video unexpectedly, try resuming or fall back to Canvas
+        if (webrtcVideo && webrtcVideo.paused) {
+          webrtcVideo.play().catch(() => {});
+          webrtcStallTicks += 1;
+          if (webrtcStallTicks >= 4) {
+            webrtcFailedForSession = true;
+            teardownWebRtc(true);
+            return;
+          }
+        }
+        try {
+          const stats = await pc.getStats();
+          let fps = 0;
+          let jbMs = 0;
+          let rttMs = networkRttMs || 0;
+          let nominatedRttMs = null;
+          let framesDecodedNow = prevFramesDecoded;
+          stats.forEach((rep) => {
+            if (rep.type === 'inbound-rtp' && rep.kind === 'video') {
+              if (typeof rep.framesPerSecond === 'number') fps = Math.round(rep.framesPerSecond);
+              if (typeof rep.framesDecoded === 'number') framesDecodedNow = rep.framesDecoded;
+              if (rep.frameWidth > 0 && rep.frameHeight > 0) {
+                webrtcDims = rep.frameWidth + '×' + rep.frameHeight;
+              }
+              if (typeof rep.jitterBufferDelay === 'number' && typeof rep.jitterBufferEmittedCount === 'number') {
+                const dDelay = rep.jitterBufferDelay - prevJitterDelaySum;
+                const dCount = rep.jitterBufferEmittedCount - prevJitterEmitted;
+                if (dCount > 0 && dDelay >= 0) {
+                  jbMs = Math.round((dDelay / dCount) * 1000);
+                }
+                prevJitterDelaySum = rep.jitterBufferDelay;
+                prevJitterEmitted = rep.jitterBufferEmittedCount;
+              }
+            } else if (rep.type === 'candidate-pair' && rep.state === 'succeeded' && typeof rep.currentRoundTripTime === 'number') {
+              const sampleMs = Math.round(rep.currentRoundTripTime * 1000);
+              if (rep.nominated || rep.selected) {
+                nominatedRttMs = sampleMs;
+              } else if (nominatedRttMs === null) {
+                rttMs = sampleMs;
+              }
+            }
+          });
+          if (nominatedRttMs !== null) rttMs = nominatedRttMs;
+          if (framesDecodedNow === 0) {
+            webrtcStallTicks += 1;
+            if (webrtcStallTicks >= 4) {
+              webrtcFailedForSession = true;
+              teardownWebRtc(true);
+              return;
+            }
+          } else {
+            webrtcStallTicks = 0;
+          }
+          prevFramesDecoded = framesDecodedNow;
+          if (fps > 0) rxFpsMeasured = fps;
+          const hostCap = liveHostCaptureMs || ((latestSlotMeta && latestSlotMeta.capture_ms) ? latestSlotMeta.capture_ms : 3);
+          const hostEnc = liveHostEncodeMs || ((latestSlotMeta && latestSlotMeta.encode_ms) ? latestSlotMeta.encode_ms : 5);
+          glassLatencyMs = Math.max(hostCap + hostEnc, Math.min(2000, Math.round(hostCap + hostEnc + (rttMs / 2) + jbMs + 4)));
+          refreshMetaTelemetryBar();
+        } catch (e) {}
+      }, 1000);
+    }
+
+    function maybeStartWebRtc() {
+      if (desiredTransportMode === 'CANVAS_WS') {
+        teardownWebRtc(true);
+        return;
+      }
+      if (typeof RTCPeerConnection !== 'function') return;
+      if (webrtcNegotiating || activeTransport === 'WEBRTC_H264' || webrtcFailedForSession) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      webrtcNegotiating = true;
+      sendWsJson({ type: 'webrtc_request' });
+      if (webrtcWatchdogTimer) clearTimeout(webrtcWatchdogTimer);
+      webrtcWatchdogTimer = setTimeout(() => {
+        if (activeTransport !== 'WEBRTC_H264') {
+          webrtcFailedForSession = true;
+          teardownWebRtc(true);
+        }
+      }, 4500);
+    }
+
+    async function handleWebRtcOffer(sdp) {
+      if (!sdp || typeof RTCPeerConnection !== 'function' || desiredTransportMode === 'CANVAS_WS') {
+        webrtcNegotiating = false;
+        return;
+      }
+      const localPc = new RTCPeerConnection({ iceServers: [] });
+      try {
+        teardownWebRtc(false);
+        pc = localPc;
+        webrtcNegotiating = true;
+
+        const handleConnState = (st) => {
+          if (pc !== localPc) return;
+          if (st === 'failed' || st === 'closed') {
+            webrtcFailedForSession = true;
+            teardownWebRtc(true);
+          } else if (st === 'disconnected') {
+            if (webrtcDisconnectTimer) clearTimeout(webrtcDisconnectTimer);
+            webrtcDisconnectTimer = setTimeout(() => {
+              if (pc === localPc && (localPc.connectionState === 'disconnected' || localPc.connectionState === 'failed' || localPc.iceConnectionState === 'disconnected' || localPc.iceConnectionState === 'failed')) {
+                webrtcFailedForSession = true;
+                teardownWebRtc(true);
+              }
+            }, 1800);
+          } else if (st === 'connected' || st === 'completed') {
+            if (webrtcDisconnectTimer) { clearTimeout(webrtcDisconnectTimer); webrtcDisconnectTimer = null; }
+          }
+        };
+
+        localPc.ontrack = (ev) => {
+          if (pc !== localPc) return;
+          try {
+            if (ev.receiver) {
+              if ('playoutDelayHint' in ev.receiver) ev.receiver.playoutDelayHint = 0;
+              if ('jitterBufferTarget' in ev.receiver) ev.receiver.jitterBufferTarget = 0;
+            }
+          } catch (e) {}
+          if (webrtcVideo) {
+            const stream = (ev.streams && ev.streams[0]) ? ev.streams[0] : new MediaStream([ev.track]);
+            webrtcVideo.srcObject = stream;
+            webrtcVideo.muted = true;
+            webrtcVideo.playsInline = true;
+            webrtcVideo.onplaying = () => {
+              if (pc === localPc && webrtcVideo.videoWidth > 0 && !webrtcVideo.paused) {
+                activateWebRtcSurface();
+              }
+            };
+            webrtcVideo.play().then(() => {
+              if (pc === localPc && webrtcVideo.videoWidth > 0 && !webrtcVideo.paused) {
+                activateWebRtcSurface();
+              }
+            }).catch(() => {});
+          }
+        };
+        localPc.onconnectionstatechange = () => handleConnState(localPc.connectionState);
+        localPc.oniceconnectionstatechange = () => handleConnState(localPc.iceConnectionState);
+
+        await localPc.setRemoteDescription({ type: 'offer', sdp });
+        if (pc !== localPc) return;
+        const answer = await localPc.createAnswer();
+        if (pc !== localPc) return;
+        await localPc.setLocalDescription(answer);
+        if (pc !== localPc) return;
+
+        // Wait briefly (up to 300ms) for LAN host ICE candidates to finish gathering
+        if (localPc.iceGatheringState !== 'complete') {
+          await new Promise((resolve) => {
+            const t = setTimeout(resolve, 300);
+            localPc.onicegatheringstatechange = () => {
+              if (pc !== localPc || localPc.iceGatheringState === 'complete') {
+                clearTimeout(t);
+                resolve();
+              }
+            };
+          });
+        }
+        if (pc !== localPc) return;
+
+        if (localPc.localDescription && localPc.localDescription.sdp) {
+          sendWsJson({ type: 'webrtc_answer', sdp: localPc.localDescription.sdp });
+        }
+        if (webrtcWatchdogTimer) clearTimeout(webrtcWatchdogTimer);
+        webrtcWatchdogTimer = setTimeout(() => {
+          if (pc !== localPc) return;
+          if (activeTransport !== 'WEBRTC_H264') {
+            if (webrtcVideo && webrtcVideo.videoWidth > 0 && webrtcVideo.readyState >= 2 && !webrtcVideo.paused) {
+              activateWebRtcSurface();
+            } else {
+              webrtcFailedForSession = true;
+              teardownWebRtc(true);
+            }
+          }
+        }, 4000);
+      } catch (e) {
+        if (pc === localPc) {
+          webrtcFailedForSession = true;
+          teardownWebRtc(true);
+        } else {
+          try { localPc.close(); } catch (_) {}
+        }
+      }
+    }
+
+    function startClockSyncAndTelemetryLoops() {
+      if (clockSyncTimer) clearInterval(clockSyncTimer);
+      if (telemetryReportTimer) clearInterval(telemetryReportTimer);
+      sendWsJson({ type: 'sync_ping', t0: Date.now() });
+      clockSyncTimer = setInterval(() => {
+        sendWsJson({ type: 'sync_ping', t0: Date.now() });
+      }, 2500);
+      telemetryReportTimer = setInterval(() => {
+        if (hasFrame) {
+          sendWsJson({
+            type: 'rx_telemetry',
+            glass_ms: glassLatencyMs || 0,
+            rx_fps: rxFpsMeasured || 0,
+            transport: activeTransport,
+          });
+        }
+      }, 1200);
+    }
+
     function applySlotMetadata(slot) {
       if (!slot) return;
+      const prevMode = desiredTransportMode;
+      latestSlotMeta = slot;
+      desiredTransportMode = slot.transport_mode || 'AUTO';
+      if (desiredTransportMode !== prevMode) {
+        webrtcFailedForSession = false;
+      }
+      // M8 FIX: When FOH stops sharing (primary_source_id cleared), cleanly return to Standby screen
+      if (!slot.primary_source_id) {
+        teardownWebRtc(true);
+        hasFrame = false;
+        pendingFramePacket = null;
+        if (stageCanvas && stageCtx) {
+          stageCtx.fillStyle = '#000000';
+          stageCtx.fillRect(0, 0, stageCanvas.width, stageCanvas.height);
+        }
+      } else if (desiredTransportMode === 'CANVAS_WS') {
+        // H6 FIX: Unconditionally tear down WebRTC even mid-negotiation when FOH locks Direct Canvas
+        teardownWebRtc(true);
+      } else {
+        maybeStartWebRtc();
+      }
       document.getElementById('slot-title-bar').textContent = (slot.name || SLOT_ID) + ' • 📍 ' + (slot.stage_zone || 'Stage');
-      document.getElementById('slot-meta-bar').textContent =
-        (slot.is_frozen ? '❄️ FROZEN • ' : '') +
-        (slot.primary_source_label || slot.source_mode);
+      refreshMetaTelemetryBar();
 
       document.getElementById('flash-slot-title').textContent = slot.name || SLOT_ID;
       document.getElementById('flash-slot-zone').textContent = '📍 ' + (slot.stage_zone || 'Stage');
@@ -787,30 +1200,82 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
       }
     }
 
-    function renderFrameBlob(channel, jpegSlice) {
-      const blob = new Blob([jpegSlice], { type: 'image/jpeg' });
-      const url = URL.createObjectURL(blob);
-      if (channel === 2) {
-        const imgB = document.getElementById('img-secondary');
-        const oldUrl = prevUrlB;
-        prevUrlB = url;
-        imgB.onload = () => { if (oldUrl) URL.revokeObjectURL(oldUrl); };
-        imgB.onerror = () => { URL.revokeObjectURL(url); };
-        imgB.style.display = 'block';
-        imgB.src = url;
-      } else {
-        const imgA = document.getElementById('img-primary');
-        const oldUrl = prevUrlA;
-        prevUrlA = url;
-        imgA.onload = () => { if (oldUrl) URL.revokeObjectURL(oldUrl); };
-        imgA.onerror = () => { URL.revokeObjectURL(url); };
-        imgA.style.display = 'block';
-        imgA.src = url;
+    function renderFramePacket(pkt) {
+      if (activeTransport === 'WEBRTC_H264') return;
+      if (frameDecoding) {
+        // Drop stale frames so receiver latency never queues up
+        pendingFramePacket = pkt;
+        return;
+      }
+      decodeAndPaintFrame(pkt);
+    }
+
+    async function decodeAndPaintFrame(pkt) {
+      if (!stageCanvas || !stageCtx || !pkt || !pkt.jpegSlice) return;
+      frameDecoding = true;
+      try {
+        const blob = new Blob([pkt.jpegSlice], { type: 'image/jpeg' });
+        if (typeof createImageBitmap === 'function') {
+          const bmp = await createImageBitmap(blob);
+          if (stageCanvas.width !== bmp.width || stageCanvas.height !== bmp.height) {
+            stageCanvas.width = bmp.width;
+            stageCanvas.height = bmp.height;
+          }
+          stageCtx.drawImage(bmp, 0, 0);
+          bmp.close();
+        } else {
+          await new Promise((resolve) => {
+            const url = URL.createObjectURL(blob);
+            const img = new Image();
+            img.onload = () => {
+              if (stageCanvas.width !== img.naturalWidth || stageCanvas.height !== img.naturalHeight) {
+                stageCanvas.width = img.naturalWidth;
+                stageCanvas.height = img.naturalHeight;
+              }
+              stageCtx.drawImage(img, 0, 0);
+              URL.revokeObjectURL(url);
+              resolve();
+            };
+            img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+            img.src = url;
+          });
+        }
+        lastFrameDrawTs = Date.now();
+        if (pkt.captureEpochMs > 0 && clockSynced) {
+          const measured = Math.round((lastFrameDrawTs + clockOffsetMs) - pkt.captureEpochMs);
+          if (measured >= 1 && measured < 2500) {
+            glassLatencyMs = Math.max(pkt.hostMs || 1, measured);
+          }
+        } else if (pkt.hostMs > 0) {
+          glassLatencyMs = pkt.hostMs + Math.round((networkRttMs || 8) / 2);
+        }
+        rxFramesWindow += 1;
+        const dt = lastFrameDrawTs - rxWindowStart;
+        if (dt >= 1000) {
+          rxFpsMeasured = Math.round((rxFramesWindow * 1000) / Math.max(1, dt));
+          rxFramesWindow = 0;
+          rxWindowStart = lastFrameDrawTs;
+          refreshMetaTelemetryBar();
+        }
+        if (activeTransport !== 'WEBRTC_H264') {
+          stageCanvas.style.display = 'block';
+        }
         if (!hasFrame) {
           hasFrame = true;
           document.getElementById('standby-card').style.display = 'none';
+          refreshMetaTelemetryBar();
           scheduleHudAutoHide();
           requestWakeLockSafe();
+        }
+      } catch (e) {
+      } finally {
+        frameDecoding = false;
+        if (pendingFramePacket && activeTransport !== 'WEBRTC_H264') {
+          const next = pendingFramePacket;
+          pendingFramePacket = null;
+          decodeAndPaintFrame(next);
+        } else {
+          pendingFramePacket = null;
         }
       }
     }
@@ -844,6 +1309,7 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
         const data = await res.json();
         authKey = data.session_token || val;
         try { localStorage.setItem('xteon_auth_key', authKey); } catch (e) {}
+        permanentlyClosed = false;
         document.getElementById('pin-gate').style.display = 'none';
         connectWebSocket();
       } catch (e) {
@@ -852,7 +1318,12 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
     }
 
     function connectWebSocket() {
+      if (permanentlyClosed) return;
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      if (ws) {
+        try { ws.onclose = null; ws.onerror = null; ws.close(); } catch (e) {}
+        ws = null;
+      }
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsUrl = proto + '//' + window.location.host + '/ws/stage/' + encodeURIComponent(SLOT_ID) + '?key=' + encodeURIComponent(authKey) + '&cid=' + encodeURIComponent(clientCid);
       try {
@@ -864,12 +1335,14 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
       }
 
       ws.onopen = () => {
+        webrtcFailedForSession = false;
         const lbl = document.getElementById('conn-label');
         if (lbl) lbl.textContent = 'LIVE LINK CONNECTED';
         if (!hasFrame) {
           document.getElementById('standby-title').textContent = 'Live Link Connected';
           document.getElementById('standby-sub').textContent = 'Preparing stage receiver. Waiting for live video frames from XTEON FOH Workstation.';
         }
+        startClockSyncAndTelemetryLoops();
       };
 
       ws.onmessage = (ev) => {
@@ -877,31 +1350,73 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
           try {
             const msg = JSON.parse(ev.data);
             if (msg.type === 'slot_state') applySlotMetadata(msg.slot);
-            else if (msg.type === 'slot_removed') {
+            else if (msg.type === 'sync_pong' && typeof msg.server_ms === 'number' && typeof msg.t0 === 'number') {
+              const nowLocal = Date.now();
+              const rtt = Math.max(0, nowLocal - msg.t0);
+              networkRttMs = networkRttMs > 0 ? Math.round(networkRttMs * 0.7 + rtt * 0.3) : rtt;
+              const sampleOffset = msg.server_ms - (msg.t0 + rtt / 2);
+              clockOffsetMs = clockSynced ? (clockOffsetMs * 0.75 + sampleOffset * 0.25) : sampleOffset;
+              clockSynced = true;
+              if (typeof msg.capture_ms === 'number') liveHostCaptureMs = msg.capture_ms;
+              if (typeof msg.encode_ms === 'number') liveHostEncodeMs = msg.encode_ms;
+            } else if (msg.type === 'webrtc_offer' && msg.sdp) {
+              handleWebRtcOffer(msg.sdp);
+            } else if (msg.type === 'webrtc_unavailable') {
+              webrtcFailedForSession = true;
+              teardownWebRtc(false);
+            } else if (msg.type === 'slot_removed') {
+              // H4 FIX: Mark permanently closed & detach handlers so ws.close() never triggers a 900ms reconnect storm
+              permanentlyClosed = true;
               hasFrame = false;
+              pendingFramePacket = null;
+              if (clockSyncTimer) { clearInterval(clockSyncTimer); clockSyncTimer = null; }
+              if (telemetryReportTimer) { clearInterval(telemetryReportTimer); telemetryReportTimer = null; }
+              teardownWebRtc(false);
               if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-              if (ws) { try { ws.close(); } catch(e){} ws = null; }
+              if (ws) { try { ws.onclose = null; ws.onerror = null; ws.close(); } catch(e){} ws = null; }
               document.getElementById('standby-card').style.display = 'block';
               document.getElementById('standby-title').textContent = 'Receiver Disconnected';
               document.getElementById('standby-sub').innerHTML = 'This stage receiver was removed by the FOH operator.<br><br><a href="/stage" style="display:inline-block;padding:8px 16px;background:var(--cyan);color:#000;border-radius:8px;font-weight:bold;text-decoration:none;">Connect Available Screen</a>';
             } else if (msg.type === 'slot_reset') {
               hasFrame = false;
+              pendingFramePacket = null;
+              teardownWebRtc(false);
+              if (ws) { try { ws.onclose = null; ws.onerror = null; ws.close(); } catch(e){} ws = null; }
               document.getElementById('standby-card').style.display = 'block';
               document.getElementById('standby-title').textContent = 'Live Link Connected';
               document.getElementById('standby-sub').textContent = 'Standby. Waiting for FOH operator to share application or screen.';
               scheduleReconnect();
             } else if (msg.type === 'unauthorized') {
+              permanentlyClosed = true;
+              teardownWebRtc(false);
+              if (clockSyncTimer) { clearInterval(clockSyncTimer); clockSyncTimer = null; }
+              if (telemetryReportTimer) { clearInterval(telemetryReportTimer); telemetryReportTimer = null; }
               if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+              if (ws) { try { ws.onclose = null; ws.onerror = null; ws.close(); } catch(e){} ws = null; }
               document.getElementById('pin-gate').style.display = 'flex';
             }
           } catch (e) {}
         } else if (ev.data instanceof ArrayBuffer && ev.data.byteLength > 2) {
           const bytes = new Uint8Array(ev.data);
-          renderFrameBlob(bytes[0], bytes.subarray(1));
+          if (bytes[0] === 0x11 && bytes.byteLength > 11) {
+            const dv = new DataView(ev.data);
+            const hi = dv.getUint32(1, false);
+            const lo = dv.getUint32(5, false);
+            const captureEpochMs = hi * 4294967296 + lo;
+            const hostMs = dv.getUint16(9, false);
+            renderFramePacket({ captureEpochMs, hostMs, jpegSlice: bytes.subarray(11) });
+          } else if (bytes[0] === 0x01) {
+            renderFramePacket({ captureEpochMs: 0, hostMs: 0, jpegSlice: bytes.subarray(1) });
+          }
         }
       };
 
       ws.onclose = () => {
+        pendingFramePacket = null;
+        if (clockSyncTimer) { clearInterval(clockSyncTimer); clockSyncTimer = null; }
+        if (telemetryReportTimer) { clearInterval(telemetryReportTimer); telemetryReportTimer = null; }
+        teardownWebRtc(false);
+        if (permanentlyClosed) return;
         // Hold last clean frame on screen (never flash browser error page!)
         const meta = document.getElementById('slot-meta-bar');
         if (meta) meta.textContent = 'Reconnecting to FOH...';
@@ -909,12 +1424,12 @@ pub fn render_stage_receiver_html(initial_slot_id: &str) -> String {
       };
 
       ws.onerror = () => {
-        try { ws.close(); } catch (e) {}
+        try { if (ws) ws.close(); } catch (e) {}
       };
     }
 
     function scheduleReconnect() {
-      if (reconnectTimer) return;
+      if (permanentlyClosed || reconnectTimer) return;
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
         connectWebSocket();
@@ -1273,10 +1788,8 @@ pub fn render_screen_tester_html() -> &'static str {
   </style>
 </head>
 <body>
-  <!-- Hidden looping video to enforce mobile HTTP wake lock -->
-  <video id="nosleep-video" playsinline webkit-playsinline muted loop style="position:fixed;width:1px;height:1px;top:-100px;left:-100px;opacity:0.01;pointer-events:none;">
-    <source src="data:video/mp4;base64,AAAAHGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAAIZnJlZQAAAsVmdatAAACrgYF//+13wEB42dpdAAAACltZGF0AGBAbm9zbGVlcAAAAAAAAAAAAAAAEAAAAAAABAAAAAAACv//AAAAFnVoZHIBAAEAAAABAAABAAIAAAAAAAAVc3RzYwAAAAAAAAABAAAAAQAAAAEAAAAUc3RzenAAAAAAAAAEAAAABAAAABRzdGNvAAAAAAAAAAEAAAA4AAAAY3N0dHMAAAAAAAAAAQAAAAEAAAAU" type="video/mp4">
-  </video>
+  <!-- Offscreen generator canvas (never display:none so WebKit captureStream stays active) -->
+  <canvas id="awake-pulse-canvas" width="44" height="18" style="position:fixed;left:-9999px;top:-9999px;width:44px;height:18px;"></canvas>
 
   <header class="topbar">
     <div class="brand">
@@ -1301,8 +1814,9 @@ pub fn render_screen_tester_html() -> &'static str {
         <span>Detected: </span>
         <span id="displays-count" class="status-count">Scanning...</span>
       </div>
-      <div class="awake-indicator">
-        <span>📱 Keep-Awake Active</span>
+      <div id="awake-indicator" class="awake-indicator" onclick="initStayAwake()" style="cursor:pointer;">
+        <video id="nosleep-video" playsinline webkit-playsinline muted autoplay style="width:22px;height:12px;border-radius:3px;object-fit:cover;background:#0b0c0e;"></video>
+        <span id="awake-label">Tap to Lock Awake</span>
       </div>
     </div>
 
@@ -1326,48 +1840,66 @@ pub fn render_screen_tester_html() -> &'static str {
   <script>
     let displaysCache = [];
     let wakeLock = null;
-    let audioKeepAwake = null;
+    let pulseStream = null;
+    let pulsePhase = 0;
 
-    // Triple-Redundant Keep-Awake Engine
+    function startLivePulseCanvas() {
+      const cvs = document.getElementById('awake-pulse-canvas');
+      if (!cvs || cvs._started) return;
+      cvs._started = true;
+      const ctx = cvs.getContext('2d');
+      setInterval(() => {
+        if (!ctx) return;
+        pulsePhase = (pulsePhase + 1) % 44;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 44, 18);
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 0; x < 44; x += 2) {
+          const y = 9 + Math.sin((x + pulsePhase) * 0.35) * 5;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }, 200);
+    }
+
+    function refreshAwakeStatus() {
+      const vid = document.getElementById('nosleep-video');
+      const lbl = document.getElementById('awake-label');
+      const hasApi = Boolean(wakeLock && !wakeLock.released);
+      const hasVid = Boolean(vid && vid.srcObject && !vid.paused && vid.readyState >= 2);
+      if (lbl) {
+        lbl.textContent = (hasApi || hasVid) ? 'Awake Locked' : 'Tap to Lock Awake';
+      }
+    }
+
+    // Verified Live-Video + WakeLock Stay-Awake Engine (works over plain local HTTP)
     async function initStayAwake() {
-      // 1. W3C Screen Wake Lock API
+      startLivePulseCanvas();
       try {
         if ('wakeLock' in navigator && (!wakeLock || wakeLock.released)) {
           wakeLock = await navigator.wakeLock.request('screen');
-          wakeLock.addEventListener('release', () => { wakeLock = null; });
+          wakeLock.addEventListener('release', () => { wakeLock = null; refreshAwakeStatus(); });
         }
       } catch (e) {}
 
-      // 2. Looping inline MP4 video
       try {
         const vid = document.getElementById('nosleep-video');
-        if (vid) {
+        const cvs = document.getElementById('awake-pulse-canvas');
+        if (vid && cvs && typeof cvs.captureStream === 'function') {
+          if (!pulseStream) pulseStream = cvs.captureStream(5);
+          if (vid.srcObject !== pulseStream) vid.srcObject = pulseStream;
           vid.setAttribute('playsinline', '');
           vid.setAttribute('webkit-playsinline', '');
           vid.muted = true;
-          vid.loop = true;
           const p = vid.play();
-          if (p && p.catch) p.catch(() => {});
+          if (p && p.then) await p.catch(() => {});
         }
       } catch (e) {}
 
-      // 3. WebAudio silent oscillator
-      try {
-        if (!audioKeepAwake) {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (Ctx) {
-            audioKeepAwake = new Ctx();
-            const osc = audioKeepAwake.createOscillator();
-            const gain = audioKeepAwake.createGain();
-            gain.gain.value = 0.00001;
-            osc.connect(gain);
-            gain.connect(audioKeepAwake.destination);
-            osc.start();
-          }
-        } else if (audioKeepAwake.state === 'suspended') {
-          audioKeepAwake.resume().catch(() => {});
-        }
-      } catch (e) {}
+      refreshAwakeStatus();
     }
 
     ['click', 'touchstart', 'visibilitychange'].forEach(evt => {
@@ -1377,6 +1909,7 @@ pub fn render_screen_tester_html() -> &'static str {
       }, { passive: true });
     });
     initStayAwake();
+    setInterval(refreshAwakeStatus, 3000);
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -1440,6 +1973,13 @@ pub fn render_screen_tester_html() -> &'static str {
         }
 
         container.innerHTML = displays.map(d => {
+          const escHtml = (v) => String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+          const safeDomId = String(d.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
           const isPrimary = d.is_primary || d.os_index === 1;
           const alias = d.custom_alias || d.name || ('Display ' + d.os_index);
           const port = d.port_type || (isPrimary ? 'Internal / Primary' : 'External Video Out');
@@ -1448,29 +1988,32 @@ pub fn render_screen_tester_html() -> &'static str {
           const boundsText = d.bounds ? ('pos: ' + d.bounds.x + ', ' + d.bounds.y) : '';
 
           return `
-            <div id="card-${d.id}" class="display-card">
+            <div id="card-${safeDomId}" class="display-card">
               <div class="display-header">
                 <div class="display-title-group">
                   <div class="display-number-row">
-                    <span class="screen-badge">SCREEN ${d.os_index}</span>
+                    <span class="screen-badge">SCREEN ${Number(d.os_index) || 0}</span>
                     ${isPrimary ? '<span class="primary-badge">PRIMARY</span>' : ''}
                   </div>
-                  <div class="display-name">${alias}</div>
+                  <div class="display-name">${escHtml(alias)}</div>
                 </div>
               </div>
 
               <div class="display-specs">
-                <div class="spec-item">📐 <strong>${resText}${hzText}</strong></div>
-                <div class="spec-item">🔌 <span>${port}</span></div>
-                ${boundsText ? '<div class="spec-item">📍 <span>' + boundsText + '</span></div>' : ''}
+                <div class="spec-item">📐 <strong>${escHtml(resText + hzText)}</strong></div>
+                <div class="spec-item">🔌 <span>${escHtml(port)}</span></div>
+                ${boundsText ? '<div class="spec-item">📍 <span>' + escHtml(boundsText) + '</span></div>' : ''}
               </div>
 
               <button
-                id="btn-flash-${d.id}"
+                id="btn-flash-${safeDomId}"
                 class="btn-flash"
-                onclick="flashDisplay('${d.id}', ${d.os_index}, '${alias.replace(/'/g, "\\'")}')"
+                data-disp-id="${escHtml(d.id)}"
+                data-os-index="${Number(d.os_index) || 0}"
+                data-alias="${escHtml(alias)}"
+                onclick="flashDisplay(this.dataset.dispId, Number(this.dataset.osIndex), this.dataset.alias)"
               >
-                ⚡ Flash Screen (${d.os_index})
+                ⚡ Flash Screen (${Number(d.os_index) || 0})
               </button>
             </div>
           `;
@@ -1797,9 +2340,9 @@ pub fn render_companion_director_html() -> &'static str {
         <button class="btn" style="min-height:36px;padding:0 10px;" onclick="closeSlotSheet()">✕</button>
       </div>
       <label style="font-size:12px;font-weight:700;color:var(--muted);">Monitor Name</label>
-      <input id="new-slot-name" class="input" value="Pulpit Confidence Monitor" />
+      <input id="new-slot-name" class="input" value="Stage Confidence Monitor" />
       <label style="font-size:12px;font-weight:700;color:var(--muted);">Stage Zone</label>
-      <input id="new-slot-zone" class="input" value="Pulpit / Altar" />
+      <input id="new-slot-zone" class="input" value="Stage Center" />
       <label style="font-size:12px;font-weight:700;color:var(--muted);">Source Window or Screen</label>
       <select id="new-slot-src" class="input"></select>
       <div class="btn-row" style="margin-top:6px;">
@@ -1836,11 +2379,14 @@ pub fn render_companion_director_html() -> &'static str {
 
   <script>
     const urlParams = new URLSearchParams(window.location.search);
-    let authKey = urlParams.get('key') || localStorage.getItem('xteon_auth_key') || '';
+    function safeStorageGet(k, fallback) {
+      try { return localStorage.getItem(k) || fallback; } catch (e) { return fallback; }
+    }
+    let authKey = urlParams.get('key') || safeStorageGet('xteon_auth_key', '');
     if (urlParams.get('key')) {
       try { localStorage.setItem('xteon_auth_key', authKey); } catch (e) {}
     }
-    const clientId = localStorage.getItem('xteon_cid') || ('mob_' + Math.random().toString(36).slice(2, 10));
+    const clientId = safeStorageGet('xteon_cid', '') || ('mob_' + Math.random().toString(36).slice(2, 10));
     try { localStorage.setItem('xteon_cid', clientId); } catch (e) {}
 
     let activeTab = 'STAGELINK';
@@ -1851,7 +2397,7 @@ pub fn render_companion_director_html() -> &'static str {
     let draftWhispers = {};
 
     (function initTheme() {
-      const saved = localStorage.getItem('xteon_web_theme') || 'dark';
+      const saved = safeStorageGet('xteon_web_theme', 'dark');
       setTheme(saved);
     })();
 
@@ -1946,7 +2492,7 @@ pub fn render_companion_director_html() -> &'static str {
           grid.innerHTML = `
             <div class="card" style="grid-column:1/-1;text-align:center;padding:28px;">
               <div style="font-size:16px;font-weight:800;">No Wireless Stage Monitors Active Yet</div>
-              <div style="font-size:13px;color:var(--muted);max-width:440px;margin:4px auto 12px;">Create a Wireless StageLink slot to stream Kairon Timer, ProPresenter, or any window directly to this device with zero app install.</div>
+              <div style="font-size:13px;color:var(--muted);max-width:440px;margin:4px auto 12px;">Create a Wireless StageLink slot to stream any countdown timer, presentation, or broadcast window directly to this device with zero app install.</div>
               <div><button class="btn btn-cyan" onclick="openSlotSheet()">+ Create First Stage Monitor</button></div>
             </div>
           `;
@@ -2102,7 +2648,7 @@ pub fn render_companion_director_html() -> &'static str {
       const selVal = document.getElementById('new-slot-src').value;
       if (!selVal) return;
       const [mode, srcId, srcLabel] = selVal.split('|||');
-      const name = document.getElementById('new-slot-name').value.trim() || 'Pulpit Stage Monitor';
+      const name = document.getElementById('new-slot-name').value.trim() || 'Stage Confidence Monitor';
       const zone = document.getElementById('new-slot-zone').value.trim() || 'Stage';
       const res = await fetch(apiUrl('/api/stagelink/slots'), {
         method: 'POST',

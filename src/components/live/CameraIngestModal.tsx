@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useRigStore } from '../../store/useRigStore';
 import { LiveCamera } from '../../types';
 import { getPortIcon } from '../common/SvgIcons';
@@ -28,6 +28,15 @@ export const CameraIngestModal: React.FC = () => {
     updateCameraStageZone,
   } = useRigStore();
 
+  useEffect(() => {
+    if (!cameraIngestModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCameraIngestModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [cameraIngestModalOpen, setCameraIngestModalOpen]);
+
   if (!cameraIngestModalOpen) return null;
 
   const proCameras = liveCameras.filter((c) => c.category === 'EXTERNAL_PRO');
@@ -38,24 +47,30 @@ export const CameraIngestModal: React.FC = () => {
   const activeCount = liveCameras.filter((c) => !c.isHidden && c.isLiveFeedEnabled).length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 select-none">
-      <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div
+      onClick={() => setCameraIngestModalOpen(false)}
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 select-none"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+      >
         {/* Header */}
-        <div className="p-4 bg-[var(--bg-header)] border-b border-[var(--border-color)] flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400">
+        <div className="p-4 bg-[var(--bg-header)] border-b border-[var(--border-color)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
               <Camera className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-mono text-base font-bold text-[var(--text-primary)]">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-mono text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
                   CAMERA INGEST & PRIVACY MANAGER
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-mono text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-mono text-[10px] font-bold shrink-0">
                   {liveCameras.length} Devices
                 </span>
               </div>
-              <p className="font-mono text-xs text-[var(--text-muted)] mt-0.5">
+              <p className="font-mono text-xs text-[var(--text-muted)] mt-0.5 truncate">
                 Configure live capture feeds, mute laptop webcams, and hide virtual software drivers.
               </p>
             </div>
@@ -63,14 +78,15 @@ export const CameraIngestModal: React.FC = () => {
 
           <button
             onClick={() => setCameraIngestModalOpen(false)}
-            className="p-1.5 rounded-lg hover:bg-[var(--bg-subcard)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer"
+            aria-label="Close camera ingest modal"
+            className="p-1.5 rounded-lg hover:bg-[var(--bg-subcard)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Global Action Toolbar */}
-        <div className="px-5 py-3 bg-[var(--bg-subcard)] border-b border-[var(--border-color)] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3 bg-[var(--bg-subcard)] border-b border-[var(--border-color)] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2 text-xs font-mono text-[var(--text-muted)]">
             <span className="flex items-center gap-1 text-emerald-400 font-bold">
               <CheckCircle2 className="w-3.5 h-3.5" /> {activeCount} Streaming
@@ -113,7 +129,7 @@ export const CameraIngestModal: React.FC = () => {
         </div>
 
         {/* Modal Body: Device Lists by Category */}
-        <div className="p-5 overflow-y-auto space-y-6 flex-1">
+        <div className="p-4 sm:p-5 overflow-y-auto min-h-0 space-y-6 flex-1">
           {/* Section 1: Pro / External Ingest */}
           <div>
             <div className="flex items-center gap-2 mb-3">
@@ -286,7 +302,7 @@ const CameraDeviceRow: React.FC<CameraDeviceRowProps> = ({
                     setIsEditing(false);
                   }
                 }}
-                className="bg-[var(--bg-subcard)] border border-cyan-400 rounded px-2 py-0.5 text-xs text-[var(--text-primary)] font-mono focus:outline-none"
+                className="flex-1 min-w-0 bg-[var(--bg-subcard)] border border-cyan-400 rounded px-2 py-0.5 text-xs text-[var(--text-primary)] font-mono focus:outline-none"
               />
             ) : (
               <span

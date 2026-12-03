@@ -193,7 +193,7 @@ INDUSTRY_TEMPLATES.forEach((template) => {
   assertEqual(rows.length, template.project.edges.length + 1, `[${template.id}] CSV row count matches 1 header + ${template.project.edges.length} data rows`);
 
   const header = rows[0];
-  assertEqual(header.length, 15, `[${template.id}] Header row has exactly 15 columns`);
+  assertEqual(header.length, 16, `[${template.id}] Header row has exactly 16 columns`);
   assertDeepEqual(
     header,
     [
@@ -211,15 +211,17 @@ INDUSTRY_TEMPLATES.forEach((template) => {
       'Max Port (Gbps)',
       'Signal Format',
       'Signal Status',
+      'Photos Attached',
       'Notes',
     ],
     `[${template.id}] Header columns match RFC 4180 specification`
   );
 
   rows.slice(1).forEach((row, rowIdx) => {
-    assertEqual(row.length, 15, `[${template.id}] Data row ${rowIdx + 1} has exactly 15 columns`);
+    assertEqual(row.length, 16, `[${template.id}] Data row ${rowIdx + 1} has exactly 16 columns`);
     const edge = template.project.edges[rowIdx];
-    assertEqual(row[0], edge.data.id || edge.id, `[${template.id}] Row ${rowIdx + 1} Cable ID matches`);
+    const expectedTag = edge.data.cableTag || `CBL-${String(rowIdx + 1).padStart(3, '0')}`;
+    assertEqual(row[0], expectedTag, `[${template.id}] Row ${rowIdx + 1} unified Cable ID matches (${expectedTag})`);
     const expectedFeet = (Math.round(edge.data.lengthMeters * 3.28084 * 10) / 10).toString();
     assertEqual(row[9], expectedFeet, `[${template.id}] Row ${rowIdx + 1} Length in feet correctly converted (${edge.data.lengthMeters}m -> ${expectedFeet}ft vs ${row[9]}ft)`);
   });

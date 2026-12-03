@@ -31,12 +31,13 @@ export const StageLinkModal: React.FC = () => {
     [stageLinkSlots, editingStageSlotId]
   );
 
-  const [name, setName] = useState('Pulpit Confidence Monitor');
-  const [stageZone, setStageZone] = useState('Lower Pulpit Shelf');
+  const [name, setName] = useState('Stage Confidence Monitor');
+  const [stageZone, setStageZone] = useState('Downstage Center');
   const [sourceMode, setSourceMode] = useState<StageLinkSourceMode>('WINDOW');
   const [primarySourceId, setPrimarySourceId] = useState('');
-  const [targetFps, setTargetFps] = useState<number>(20);
+  const [targetFps, setTargetFps] = useState<number>(30);
   const [maxWidth, setMaxWidth] = useState<number>(1280);
+  const [transportMode, setTransportMode] = useState<'AUTO' | 'WEBRTC' | 'CANVAS_WS'>('AUTO');
   const [isSaving, setIsSaving] = useState(false);
 
   const selectableWindows = useMemo(
@@ -84,12 +85,17 @@ export const StageLinkModal: React.FC = () => {
           : `W:${editingSlot.primary_source_id}`;
       setPrimarySourceId(normPrim);
 
-      setTargetFps(editingSlot.target_fps || 20);
+      setTargetFps(editingSlot.target_fps || 30);
       setMaxWidth(editingSlot.max_width || 1280);
+      setTransportMode(
+        editingSlot.transport_mode === 'WEBRTC' || editingSlot.transport_mode === 'CANVAS_WS'
+          ? editingSlot.transport_mode
+          : 'AUTO'
+      );
     } else {
       const nextNum = stageLinkSlots.length + 1;
-      setName(nextNum === 1 ? 'Pulpit Confidence Monitor' : `Stage Monitor ${nextNum}`);
-      setStageZone(nextNum === 1 ? 'Lower Pulpit Shelf' : 'Stage Confidence');
+      setName(nextNum === 1 ? 'Stage Confidence Monitor' : `Stage Monitor ${nextNum}`);
+      setStageZone(nextNum === 1 ? 'Downstage Center' : 'Stage Confidence');
       const defaultMode: StageLinkSourceMode = selectableWindows.length > 0 ? 'WINDOW' : 'DISPLAY';
       setSourceMode(defaultMode);
       if (defaultMode === 'WINDOW' && selectableWindows[0]) {
@@ -100,8 +106,9 @@ export const StageLinkModal: React.FC = () => {
       } else {
         setPrimarySourceId('');
       }
-      setTargetFps(20);
+      setTargetFps(30);
       setMaxWidth(1280);
+      setTransportMode('AUTO');
     }
   }, [stageLinkModalOpen, editingSlot]);
 
@@ -126,6 +133,15 @@ export const StageLinkModal: React.FC = () => {
     }
   }, [sourceMode, sourceOptions]);
 
+  useEffect(() => {
+    if (!stageLinkModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeStageLinkModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [stageLinkModalOpen, closeStageLinkModal]);
+
   if (!stageLinkModalOpen) return null;
 
   const currentOpts = sourceMode === 'WINDOW' ? sourceOptions.winOpts : sourceOptions.dispOpts;
@@ -149,6 +165,7 @@ export const StageLinkModal: React.FC = () => {
         split_layout: null,
         target_fps: targetFps,
         max_width: maxWidth,
+        transport_mode: transportMode,
       });
 
       closeStageLinkModal();
@@ -204,7 +221,7 @@ export const StageLinkModal: React.FC = () => {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Pulpit Confidence Monitor"
+                placeholder="e.g. Stage Confidence Monitor"
                 className="w-full px-3 py-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
               />
             </div>
@@ -216,7 +233,7 @@ export const StageLinkModal: React.FC = () => {
                 type="text"
                 value={stageZone}
                 onChange={(e) => setStageZone(e.target.value)}
-                placeholder="e.g. Lower Pulpit Shelf"
+                placeholder="e.g. Downstage Center"
                 className="w-full px-3 py-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
               />
             </div>
@@ -313,7 +330,7 @@ export const StageLinkModal: React.FC = () => {
           </div>
 
           {/* Stream Quality Settings */}
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--border-color)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-color)]">
             <div className="space-y-1">
               <label className="text-[11px] font-mono text-[var(--text-muted)] uppercase">Framerate</label>
               <select
@@ -321,9 +338,9 @@ export const StageLinkModal: React.FC = () => {
                 onChange={(e) => setTargetFps(Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)]"
               >
-                <option value={15}>15 FPS (Lowest Bandwidth)</option>
-                <option value={20}>20 FPS (Smooth Standard)</option>
-                <option value={30}>30 FPS (Fluid Animation)</option>
+                <option value={15}>15 FPS (Slides / Timers)</option>
+                <option value={30}>30 FPS (Balanced Low-Latency)</option>
+                <option value={60}>60 FPS (Ultra-Smooth Motion)</option>
               </select>
             </div>
             <div className="space-y-1">
@@ -333,11 +350,26 @@ export const StageLinkModal: React.FC = () => {
                 onChange={(e) => setMaxWidth(Number(e.target.value))}
                 className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)]"
               >
-                <option value={960}>960px (Standard Tablet)</option>
-                <option value={1280}>1280px (720p HD - Recommended)</option>
-                <option value={1920}>1920px (1080p Full HD)</option>
+                <option value={960}>540p (Lowest Bandwidth)</option>
+                <option value={1280}>720p HD (Fastest Latency)</option>
+                <option value={1920}>1080p Full HD (Sharpest Text)</option>
               </select>
             </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-mono text-[var(--text-muted)] uppercase">
+              Streaming Transport Engine
+            </label>
+            <select
+              value={transportMode}
+              onChange={(e) => setTransportMode(e.target.value as 'AUTO' | 'WEBRTC' | 'CANVAS_WS')}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)]"
+            >
+              <option value="AUTO">⚡ Ultra-Low-Latency WebRTC H.264 (Auto-Fallback)</option>
+              <option value="WEBRTC">WebRTC H.264 UDP Priority (Lowest Millisecond Latency)</option>
+              <option value="CANVAS_WS">Universal Direct Canvas (WebSocket Compatibility)</option>
+            </select>
           </div>
         </div>
 

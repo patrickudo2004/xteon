@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRigStore } from '../../store/useRigStore';
 import { ShowEventLogEntry } from '../../types';
 import {
@@ -107,6 +107,15 @@ export const EventLogDrawer: React.FC = () => {
         return <Info className="w-3.5 h-3.5 text-slate-400" />;
     }
   };
+
+  useEffect(() => {
+    if (!eventLogDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEventLogDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [eventLogDrawerOpen, setEventLogDrawerOpen]);
 
   return (
     <div

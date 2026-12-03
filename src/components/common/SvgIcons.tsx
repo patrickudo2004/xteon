@@ -97,6 +97,26 @@ export const WirelessPortIcon: React.FC<IconProps> = ({ className, size = 16, co
   </svg>
 );
 
+export const XlrAudioIcon: React.FC<IconProps> = ({ className = "w-4 h-4", size = 16, color = "currentColor" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+    <circle cx="12" cy="12" r="9" stroke={color} strokeWidth="2" className="fill-current/10" />
+    <circle cx="9" cy="10" r="1.5" fill={color} />
+    <circle cx="15" cy="10" r="1.5" fill={color} />
+    <circle cx="12" cy="15" r="1.5" fill={color} />
+  </svg>
+);
+
+export const DmxControlIcon: React.FC<IconProps> = ({ className = "w-4 h-4", size = 16, color = "currentColor" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+    <circle cx="12" cy="12" r="9" stroke={color} strokeWidth="2" className="fill-current/10" />
+    <circle cx="8" cy="11" r="1.1" fill={color} />
+    <circle cx="10.2" cy="15" r="1.1" fill={color} />
+    <circle cx="13.8" cy="15" r="1.1" fill={color} />
+    <circle cx="16" cy="11" r="1.1" fill={color} />
+    <circle cx="12" cy="8.2" r="1.1" fill={color} />
+  </svg>
+);
+
 // Helper function to return the correct SVG icon for any PortType
 export const getPortIcon = (type: PortType, className = "w-4 h-4", size = 16) => {
   switch (type) {
@@ -114,9 +134,19 @@ export const getPortIcon = (type: PortType, className = "w-4 h-4", size = 16) =>
     case 'HDBASET_CAT6':
     case 'NDI_GBE':
       return <EtherConIcon className={className} size={size} color="#34D399" />;
+    case 'DANTE_AES67':
+      return <EtherConIcon className={className} size={size} color="#FB7185" />;
+    case 'ETHERNET_1G':
+    case 'ETHERNET_10G':
+      return <EtherConIcon className={className} size={size} color="#38BDF8" />;
+    case 'XLR_AUDIO':
+      return <XlrAudioIcon className={className} size={size} color="#F43F5E" />;
+    case 'DMX_ARTNET':
+      return <DmxControlIcon className={className} size={size} color="#FACC15" />;
     case 'FIBER_HDMI':
       return <FiberOpticIcon className={className} size={size} color="#FB923C" />;
     case 'USB_C_DP':
+    case 'USB_UVC':
       return <UsbCIcon className={className} size={size} color="#22D3EE" />;
     case 'WIRELESS':
     case 'VIRTUAL':

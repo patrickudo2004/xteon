@@ -48,7 +48,11 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev build-essential curl wget file libxdo-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev build-essential curl wget file libxdo-dev nasm
+
+      - name: Install macOS SIMD Assembler (NASM)
+        if: matrix.platform == 'macos-latest'
+        run: brew install nasm
 
       - name: Install Node Dependencies
         run: npm install

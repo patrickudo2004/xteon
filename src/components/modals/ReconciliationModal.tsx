@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useRigStore } from '../../store/useRigStore';
 import { RefreshCw, Check, X, ShieldCheck, ArrowRight, Zap } from 'lucide-react';
 
@@ -11,11 +11,26 @@ export const ReconciliationModal: React.FC = () => {
     flashDisplay,
   } = useRigStore();
 
+  useEffect(() => {
+    if (!reconciliationModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setReconciliationModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [reconciliationModalOpen, setReconciliationModalOpen]);
+
   if (!reconciliationModalOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md select-none animate-fadeIn p-3 sm:p-4">
-      <div className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl overflow-hidden text-[var(--text-primary)]">
+    <div
+      onClick={() => setReconciliationModalOpen(false)}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md select-none animate-fadeIn p-3 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-2xl overflow-hidden text-[var(--text-primary)]"
+      >
         {/* Header */}
         <div className="px-5 py-4 bg-[var(--bg-header)] border-b border-[var(--border-color)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -34,6 +49,7 @@ export const ReconciliationModal: React.FC = () => {
 
           <button
             onClick={() => setReconciliationModalOpen(false)}
+            aria-label="Close reconciliation modal"
             className="w-8 h-8 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center transition shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />

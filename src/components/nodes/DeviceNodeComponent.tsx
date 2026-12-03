@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { Handle, Position, NodeProps } from '@xyflow/react';
 import { DeviceNodeData } from '../../types';
 import { getPortIcon, StatusShapeIcon } from '../common/SvgIcons';
@@ -14,6 +14,11 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
+  Camera,
+  ChevronDown,
+  ChevronUp,
+  Volume2,
+  Network,
   Radio,
 } from 'lucide-react';
 
@@ -48,12 +53,34 @@ const categoryColorMap: Record<DeviceNodeData['category'], { headerBg: string; b
     border: 'border-emerald-500/50',
     icon: <Monitor className="w-3.5 h-3.5" />,
   },
+  AUDIO: {
+    headerBg: 'bg-gradient-to-r from-rose-900/80 via-[var(--bg-header)] to-fuchsia-900/60 text-rose-300',
+    border: 'border-rose-500/50',
+    icon: <Volume2 className="w-3.5 h-3.5" />,
+  },
+  NETWORK: {
+    headerBg: 'bg-gradient-to-r from-sky-900/80 via-[var(--bg-header)] to-cyan-900/60 text-sky-300',
+    border: 'border-sky-500/50',
+    icon: <Network className="w-3.5 h-3.5" />,
+  },
+  CONTROL: {
+    headerBg: 'bg-gradient-to-r from-yellow-900/80 via-[var(--bg-header)] to-amber-900/60 text-yellow-300',
+    border: 'border-yellow-500/50',
+    icon: <Radio className="w-3.5 h-3.5" />,
+  },
 };
 
 export const DeviceNodeComponent: React.FC<NodeProps<any>> = memo(({ id, data, selected }) => {
   const nodeData = data as DeviceNodeData;
-  const { selectElement, removeElement } = useRigStore();
+  const { selectElement, removeElement, showCanvasPhotos, setActiveLightboxPhoto } = useRigStore();
   const catStyle = categoryColorMap[nodeData.category] || categoryColorMap.SOURCE;
+  const [photosExpanded, setPhotosExpanded] = useState(showCanvasPhotos);
+
+  useEffect(() => {
+    setPhotosExpanded(showCanvasPhotos);
+  }, [showCanvasPhotos]);
+
+  const photos = nodeData.photos || [];
 
   return (
     <div
@@ -71,7 +98,27 @@ export const DeviceNodeComponent: React.FC<NodeProps<any>> = memo(({ id, data, s
           {catStyle.icon}
           <span className="font-mono text-xs font-bold uppercase tracking-wider">{nodeData.category}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {photos.length > 0 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setPhotosExpanded((v) => !v);
+              }}
+              className={`px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer transition ${
+                photosExpanded
+                  ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                  : 'bg-cyan-500/20 hover:bg-cyan-500/30 border-cyan-400/40 text-cyan-300'
+              }`}
+              title={photosExpanded ? 'Collapse inline site photos' : `Show ${photos.length} attached site photo(s) on map`}
+              data-testid={`node-photos-toggle-${id}`}
+            >
+              <Camera className="w-3 h-3" />
+              <span>{photos.length}</span>
+              {photosExpanded ? <ChevronUp className="w-2.5 h-2.5" /> : <ChevronDown className="w-2.5 h-2.5" />}
+            </button>
+          )}
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -91,6 +138,50 @@ export const DeviceNodeComponent: React.FC<NodeProps<any>> = memo(({ id, data, s
           <div className="text-sm font-bold text-[var(--text-primary)] truncate">{nodeData.label}</div>
           <div className="text-[11px] text-[var(--text-muted)] truncate">{nodeData.customModelName}</div>
         </div>
+
+        {/* Collapsible Inline Site Reference Photos Strip */}
+        {photos.length > 0 && photosExpanded && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="p-2 rounded-xl bg-[var(--bg-subcard)] border border-cyan-500/35 space-y-1.5"
+            data-testid={`node-inline-photos-${id}`}
+          >
+            <div className="flex items-center justify-between text-[9px] uppercase font-bold text-cyan-400">
+              <span>Site Photos ({photos.length})</span>
+              <button
+                type="button"
+                onClick={() => setPhotosExpanded(false)}
+                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                Hide
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {photos.slice(0, 4).map((photo) => (
+                <button
+                  key={photo.id}
+                  type="button"
+                  onClick={() => setActiveLightboxPhoto(photo)}
+                  className="rounded-lg overflow-hidden border border-[var(--border-color)] hover:border-cyan-400 bg-black text-left transition cursor-pointer group"
+                  title={`Inspect "${photo.caption || photo.name}"`}
+                >
+                  <div className="aspect-video w-full overflow-hidden bg-slate-950">
+                    <img
+                      src={photo.thumbnailUrl || photo.dataUrl}
+                      alt={photo.caption || photo.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                    />
+                  </div>
+                  {(photo.caption || photo.name) && (
+                    <div className="px-1.5 py-0.5 text-[8px] text-[var(--text-muted)] truncate bg-[var(--bg-card)]">
+                      {photo.caption || photo.name}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Zone Badge & Resolution */}
         <div className="flex flex-wrap items-center gap-1.5 text-[10px]">

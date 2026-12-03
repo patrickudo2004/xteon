@@ -80,6 +80,11 @@ export const LiveMonitorView: React.FC = () => {
     stopSystemAudioCapture,
     showCursorInPreviews,
     setShowCursorInPreviews,
+    discoveredLanDevices,
+    isScanningLan,
+    scanLanDevices,
+    addDeviceNode,
+    showToast,
   } = useRigStore();
 
   const [activeTab, setActiveTab] = useState<'ALL' | 'STAGELINK' | 'DISPLAYS' | 'CAMERAS'>('ALL');
@@ -148,49 +153,24 @@ export const LiveMonitorView: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col h-full bg-[var(--bg-primary)] text-[var(--text-primary)] p-4 sm:p-6 overflow-y-auto select-none">
-      {/* Top Banner with Comprehensive Quick Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--border-color)]">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-3 h-3 rounded-full bg-[var(--accent-emerald)] animate-pulse" />
-            <h1 className="text-lg sm:text-xl font-bold font-mono text-[var(--text-primary)]">
-              LIVE HARDWARE MULTIVIEW & STAGELINK
-            </h1>
-          </div>
-          <p className="text-xs text-[var(--text-muted)] font-mono mt-1">
-            {liveDisplays.length} Physical Screens • {stageLinkSlots.length} Wireless StageLink • {visibleCameras.length} Cameras
-            {hiddenCamerasCount > 0 && ` (${hiddenCamerasCount} hidden)`}
-          </p>
-        </div>
-
-        {/* Global Responsive Toolbar */}
+      {/* Compact Live Hardware Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3.5 border-b border-[var(--border-color)]">
         <div className="flex flex-wrap items-center gap-2">
           {/* Source / Sink Filter Tabs */}
           <div className="flex flex-wrap items-center bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl p-1 text-xs font-mono gap-0.5">
             <button
               onClick={() => setActiveTab('ALL')}
-              className={`min-h-[34px] px-2.5 py-1 rounded-lg transition font-bold cursor-pointer ${
+              className={`min-h-[32px] px-2.5 py-1 rounded-lg transition font-bold cursor-pointer ${
                 activeTab === 'ALL'
                   ? 'bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              All ({liveDisplays.length + stageLinkSlots.length + visibleCameras.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('STAGELINK')}
-              className={`min-h-[34px] px-2.5 py-1 rounded-lg transition font-bold cursor-pointer flex items-center gap-1 ${
-                activeTab === 'STAGELINK'
-                  ? 'bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Radio className="w-3 h-3" />
-              <span>StageLink ({stageLinkSlots.length})</span>
+              All ({liveDisplays.length + visibleCameras.length})
             </button>
             <button
               onClick={() => setActiveTab('DISPLAYS')}
-              className={`min-h-[34px] px-2.5 py-1 rounded-lg transition font-bold cursor-pointer ${
+              className={`min-h-[32px] px-2.5 py-1 rounded-lg transition font-bold cursor-pointer ${
                 activeTab === 'DISPLAYS'
                   ? 'bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -200,7 +180,7 @@ export const LiveMonitorView: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveTab('CAMERAS')}
-              className={`min-h-[34px] px-2.5 py-1 rounded-lg transition font-bold cursor-pointer ${
+              className={`min-h-[32px] px-2.5 py-1 rounded-lg transition font-bold cursor-pointer ${
                 activeTab === 'CAMERAS'
                   ? 'bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -208,72 +188,60 @@ export const LiveMonitorView: React.FC = () => {
             >
               Cameras ({visibleCameras.length})
             </button>
+            {stageLinkSlots.length > 0 && (
+              <button
+                onClick={() => setActiveTab('STAGELINK')}
+                className={`min-h-[32px] px-2.5 py-1 rounded-lg transition font-bold cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'STAGELINK'
+                    ? 'bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Radio className="w-3 h-3" />
+                <span>StageLink ({stageLinkSlots.length})</span>
+              </button>
+            )}
           </div>
 
-          {/* Stage Displays Navigation Shortcut */}
-          <button
-            onClick={() => useRigStore.getState().setAppMode('STAGE_DISPLAYS')}
-            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 text-xs font-mono font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-            title="Open Stage Displays & Extended Monitors Studio"
-          >
-            <Tv className="w-3.5 h-3.5" />
-            <span>Stage Displays</span>
-          </button>
-
-          {/* Layout Mode Toggle (Hero vs 2-Column Grid) */}
           <button
             onClick={() => setMonitorLayout(monitorLayout === 'HERO' ? 'GRID' : 'HERO')}
-            className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer ${
+            className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer ${
               monitorLayout === 'HERO'
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                 : 'bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-color)] hover:bg-[var(--bg-subcard)]'
             }`}
-            title="Toggle between Large Hero Program view and Multi-Column Grid view"
+            title="Toggle between Hero view and Grid view"
           >
             <Maximize2 className="w-3.5 h-3.5 text-amber-400" />
-            <span>{monitorLayout === 'HERO' ? 'Hero View' : 'Multiview'}</span>
+            <span>{monitorLayout === 'HERO' ? 'Hero' : 'Grid'}</span>
           </button>
+        </div>
 
-          {/* Emergency Recall Stray Windows to FOH */}
+        {/* Focused Live Controls */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={handleRecallStray}
-            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--badge-amber-bg)] hover:opacity-90 border border-[var(--badge-amber-border)] text-[var(--badge-amber-text)] text-xs font-mono font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-            title="Pull all unpinned desktop windows off external stage screens back to your FOH laptop display"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[var(--badge-amber-bg)] hover:opacity-90 border border-[var(--badge-amber-border)] text-[var(--badge-amber-text)] text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer"
+            title="Pull stray desktop windows off external stage screens back to FOH"
           >
             <CornerUpLeft className="w-3.5 h-3.5" />
-            <span>{recallFeedback || 'Recall Stray Windows'}</span>
+            <span>{recallFeedback || 'Recall Windows'}</span>
           </button>
 
-          {/* Camera Ingest & Privacy Manager Drawer Button */}
           <button
             onClick={() => setCameraIngestModalOpen(true)}
-            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono font-bold text-[var(--text-primary)] transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-            title="Configure camera hardware, mute laptop webcams & hide virtual drivers"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono font-bold text-[var(--text-primary)] transition flex items-center gap-1.5 cursor-pointer"
+            title="Configure camera ingest & privacy"
           >
             <Sliders className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
-            <span>Ingest</span>
+            <span>Cameras</span>
             {hiddenCamerasCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)] text-[10px]">
+              <span className="px-1.5 rounded-full bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)] text-[10px]">
                 {hiddenCamerasCount}
               </span>
             )}
           </button>
 
-          {/* Mouse Cursor Exposure Toggle */}
-          <button
-            onClick={() => setShowCursorInPreviews(!showCursorInPreviews)}
-            className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer ${
-              showCursorInPreviews
-                ? 'bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)] border-[var(--badge-cyan-border)]'
-                : 'bg-[var(--bg-card)] text-[var(--text-muted)] border-[var(--border-color)] hover:bg-[var(--bg-subcard)]'
-            }`}
-            title="Toggle mouse cursor exposure in live preview feeds"
-          >
-            <MousePointer className="w-3.5 h-3.5" />
-            <span>Cursor: {showCursorInPreviews ? 'ON' : 'OFF'}</span>
-          </button>
-
-          {/* Real Audio Loopback Native WASAPI Toggle */}
           <button
             onClick={() => {
               if (isLiveAudioActive) {
@@ -282,22 +250,21 @@ export const LiveMonitorView: React.FC = () => {
                 startSystemAudioCapture();
               }
             }}
-            className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer ${
+            className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer ${
               isLiveAudioActive
-                ? 'bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)] border-[var(--badge-emerald-border)] animate-pulse'
+                ? 'bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)] border-[var(--badge-emerald-border)]'
                 : 'bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-color)] hover:bg-[var(--bg-subcard)]'
             }`}
-            title="Attach native Windows WASAPI master audio to VU level meters"
+            title="Attach native master audio peak meter"
           >
             {isLiveAudioActive ? <Volume2 className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-            <span>{isLiveAudioActive ? 'Audio: LIVE' : 'Audio'}</span>
+            <span>{isLiveAudioActive ? 'Audio ON' : 'Audio'}</span>
           </button>
 
-          {/* Master Live Feeds Pause / Resume Toggle */}
           <button
             onClick={() => setAllLiveFeeds(allFeedsPaused)}
-            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-            title="Pause or resume live screen captures to optimize PC performance"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] transition flex items-center gap-1.5 cursor-pointer"
+            title="Pause or resume live screen capture previews"
           >
             {allFeedsPaused ? (
               <>
@@ -312,7 +279,6 @@ export const LiveMonitorView: React.FC = () => {
             )}
           </button>
 
-          {/* Rescan Hardware Button */}
           <button
             onClick={() => {
               refreshLiveDisplays();
@@ -320,62 +286,65 @@ export const LiveMonitorView: React.FC = () => {
               refreshOsWindows();
               refreshStageLinkSlots(true);
             }}
-            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-            title="Scan for newly connected monitors, open app windows, or USB cameras"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] transition flex items-center gap-1.5 cursor-pointer"
+            title="Rescan connected hardware"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
             <span>Rescan</span>
           </button>
 
-          {/* Plan-to-Live Reconciliation */}
+          <button
+            onClick={() => scanLanDevices()}
+            disabled={isScanningLan}
+            data-testid="live-scan-lan-btn"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            title="Auto-discover NDI, Dante, AirPlay, OSC & Companion gear over local LAN (zero plugins required)"
+          >
+            <Radio className={`w-3.5 h-3.5 text-sky-400 ${isScanningLan ? 'animate-spin' : ''}`} />
+            <span>{isScanningLan ? 'Scanning LAN...' : `LAN AV (${discoveredLanDevices.length})`}</span>
+          </button>
+
           <button
             onClick={() => setReconciliationModalOpen(true)}
-            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs font-mono transition flex items-center gap-1.5 shadow-md cursor-pointer"
+            className="min-h-[34px] px-3 py-1 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs font-mono transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+            data-testid="live-reconcile-btn"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Reconcile</span>
-          </button>
-
-          {/* Mobile QR Pairing */}
-          <button
-            onClick={() => setMobileModalOpen(true)}
-            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[var(--accent-cyan)] font-bold text-xs font-mono transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-            title="Open Wireless QR Pairing for Remote & Stage Tablets"
-          >
-            <MonitorCheck className="w-3.5 h-3.5" />
-            <span>Pair QR</span>
           </button>
         </div>
       </div>
 
       {/* --- STAGE DISPLAYS & WIRELESS CONFIDENCE STUDIO BANNER --- */}
       {showStageLink && (
-        <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-purple-950/40 via-blue-950/20 to-cyan-950/30 border border-purple-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-lg">
-          <div className="flex items-center gap-3">
+        <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-purple-950/40 via-blue-950/20 to-cyan-950/30 border border-purple-500/30 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 shadow-lg">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-400 shrink-0">
               <Tv className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs font-bold uppercase tracking-wider text-purple-300">
-                  STAGE DISPLAYS & VIRTUAL EXTENDED MONITORS
+                  STAGE DISPLAYS &amp; WIRELESS CONFIDENCE MONITORS
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-mono font-bold">
-                  {stageLinkSlots.length} Active Feeds
+                  {stageLinkSlots.length} Active Feed{stageLinkSlots.length === 1 ? '' : 's'}
                 </span>
               </div>
               <p className="font-mono text-xs text-[var(--text-muted)] mt-0.5">
-                Extend Windows desktop (Win+P), cast individual app windows (Google Meet style), or stream dual-split stage multiview to tablets and phones.
+                Cast any live countdown timer, presentation window, or desktop feed over local Wi-Fi to stage tablets, phones, and confidence monitors.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
-              onClick={() => setMobileModalOpen(true)}
+              onClick={() => openQrForStageSlot('AUTO_STAGE')}
               className="flex-1 sm:flex-none min-h-[36px] px-3 py-1.5 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[var(--text-primary)] font-mono text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+              data-testid="live-pair-stage-btn"
+              title="Open Pair Stage Receiver (StageLink Port 8765) QR Code"
             >
-              <MonitorCheck className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
-              <span>Pair Device</span>
+              <QrCode className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+              <span>Pair Stage Receiver</span>
             </button>
             <button
               onClick={() => useRigStore.getState().setAppMode('STAGE_DISPLAYS')}
@@ -384,6 +353,56 @@ export const LiveMonitorView: React.FC = () => {
               <Tv className="w-3.5 h-3.5" />
               <span>Open Stage Displays Studio →</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* --- AUTO-DISCOVERED LAN PRO AV DEVICES (NDI / DANTE / OSC / AIRPLAY / COMPANION) --- */}
+      {discoveredLanDevices.length > 0 && (
+        <div className="mb-6 p-4 rounded-2xl bg-[var(--bg-card)] border border-sky-500/35 space-y-3 font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-400">
+              <Radio className="w-4 h-4 animate-pulse" />
+              <span>Discovered LAN AV-over-IP Devices ({discoveredLanDevices.length})</span>
+            </div>
+            <span className="text-[10px] text-[var(--text-muted)]">Zero-Install mDNS / DNS-SD Discovery</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            {discoveredLanDevices.map((dev) => (
+              <div
+                key={dev.id}
+                className="p-2.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-sky-300 text-[9px] font-bold shrink-0">
+                      {dev.protocol}
+                    </span>
+                    <span className="text-xs font-bold text-[var(--text-primary)] truncate">{dev.name}</span>
+                  </div>
+                  <div className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                    {dev.ip}{dev.port ? `:${dev.port}` : ''}
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    const mappedType =
+                      dev.protocol === 'DANTE'
+                        ? 'DANTE_STAGEBOX'
+                        : dev.protocol === 'NDI'
+                        ? 'NDI_ENCODER_DECODER'
+                        : dev.protocol === 'COMPANION' || dev.protocol === 'OSC'
+                        ? 'STREAM_DECK_CONTROL'
+                        : 'WIRELESS_GATEWAY';
+                    addDeviceNode(mappedType);
+                    showToast({ title: `Added "${dev.name}" to Plan Rig`, tone: 'SUCCESS' });
+                  }}
+                  className="px-2 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 text-[10px] font-bold shrink-0 cursor-pointer"
+                >
+                  + Plan
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -462,12 +481,12 @@ export const LiveMonitorView: React.FC = () => {
                     }`}
                   >
                     {/* Camera Card Header */}
-                    <div className="p-3.5 bg-[var(--bg-header)] border-b border-[var(--border-color)] flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="p-3.5 bg-[var(--bg-header)] border-b border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <div className="w-6 h-6 rounded-lg bg-[var(--badge-amber-bg)] flex items-center justify-center font-mono font-bold text-xs text-[var(--badge-amber-text)] border border-[var(--badge-amber-border)] shrink-0">
                           {idx + 1}
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           {editingCamId === cam.id ? (
                             <input
                               type="text"
@@ -476,16 +495,16 @@ export const LiveMonitorView: React.FC = () => {
                               onChange={(e) => setEditCamValue(e.target.value)}
                               onBlur={() => handleSaveCamEdit(cam.id)}
                               onKeyDown={(e) => e.key === 'Enter' && handleSaveCamEdit(cam.id)}
-                              className="bg-[var(--bg-subcard)] border border-[var(--accent-amber)] rounded px-2 py-0.5 text-xs text-[var(--text-primary)] font-mono focus:outline-none"
+                              className="w-full min-w-0 bg-[var(--bg-subcard)] border border-[var(--accent-amber)] rounded px-2 py-0.5 text-xs text-[var(--text-primary)] font-mono focus:outline-none"
                             />
                           ) : (
                             <div
                               onClick={() => handleStartCamEdit(cam)}
-                              className="font-mono text-sm font-bold text-[var(--text-primary)] hover:text-[var(--accent-amber)] cursor-pointer flex items-center gap-1.5 truncate"
+                              className="font-mono text-sm font-bold text-[var(--text-primary)] hover:text-[var(--accent-amber)] cursor-pointer flex items-center gap-1.5 min-w-0"
                               title="Click to rename camera alias"
                             >
-                              <span>{cam.customAlias}</span>
-                              <span className="text-[10px] text-[var(--text-muted)] font-normal">✎</span>
+                              <span className="truncate">{cam.customAlias}</span>
+                              <span className="text-[10px] text-[var(--text-muted)] font-normal shrink-0">✎</span>
                             </div>
                           )}
                           <div className="text-[11px] font-mono text-[var(--text-muted)] truncate flex items-center gap-1.5">
@@ -645,12 +664,12 @@ export const LiveMonitorView: React.FC = () => {
                   }`}
                 >
                   {/* Card Header */}
-                  <div className="p-3.5 bg-[var(--bg-header)] border-b border-[var(--border-color)] flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="p-3.5 bg-[var(--bg-header)] border-b border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="w-6 h-6 rounded-lg bg-[var(--bg-subcard)] flex items-center justify-center font-mono font-bold text-xs text-[var(--accent-cyan)] border border-[var(--border-color)] shrink-0">
                         {disp.osIndex}
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         {editingId === disp.id ? (
                           <input
                             type="text"
@@ -659,16 +678,16 @@ export const LiveMonitorView: React.FC = () => {
                             onChange={(e) => setEditValue(e.target.value)}
                             onBlur={() => handleSaveEdit(disp.id)}
                             onKeyDown={(e) => e.key === 'Enter' && handleSaveEdit(disp.id)}
-                            className="bg-[var(--bg-subcard)] border border-[var(--accent-cyan)] rounded px-2 py-0.5 text-xs text-[var(--text-primary)] font-mono focus:outline-none"
+                            className="w-full min-w-0 bg-[var(--bg-subcard)] border border-[var(--accent-cyan)] rounded px-2 py-0.5 text-xs text-[var(--text-primary)] font-mono focus:outline-none"
                           />
                         ) : (
                           <div
                             onClick={() => handleStartEdit(disp)}
-                            className="font-mono text-sm font-bold text-[var(--text-primary)] hover:text-[var(--accent-cyan)] cursor-pointer flex items-center gap-1.5 truncate"
+                            className="font-mono text-sm font-bold text-[var(--text-primary)] hover:text-[var(--accent-cyan)] cursor-pointer flex items-center gap-1.5 min-w-0"
                             title="Click to rename display alias"
                           >
-                            <span>{disp.customAlias}</span>
-                            <span className="text-[10px] text-[var(--text-muted)] font-normal">✎</span>
+                            <span className="truncate">{disp.customAlias}</span>
+                            <span className="text-[10px] text-[var(--text-muted)] font-normal shrink-0">✎</span>
                           </div>
                         )}
                         <div className="text-[11px] font-mono text-[var(--text-muted)] truncate">

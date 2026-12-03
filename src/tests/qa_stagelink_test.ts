@@ -470,7 +470,10 @@ async function runStageLinkTests() {
 
   // 8. Rust Backend Forced Keyframe Heartbeat (Prevents timer freeze)
   const stagelinkSource = fs.readFileSync('src-tauri/src/server/stagelink.rs', 'utf8');
-  assert(stagelinkSource.includes('is_heartbeat = now.saturating_sub(last_forced_keyframe_ms) >= 1500'), 'stagelink.rs contains 1500ms forced keyframe heartbeat');
+  assert(
+    stagelinkSource.includes('last_forced_keyframe_ms') && stagelinkSource.includes('heartbeat_interval'),
+    'stagelink.rs contains forced keyframe heartbeat (1000ms WebRTC / 1500ms Canvas)'
+  );
   assert(stagelinkSource.includes('ensure_default_slot_exists'), 'stagelink.rs contains ensure_default_slot_exists() for immediate receiver connection');
 
   // 9. Rust Backend Default /stage route

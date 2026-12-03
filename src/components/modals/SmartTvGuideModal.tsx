@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRigStore } from '../../store/useRigStore';
 import {
   X,
@@ -24,6 +24,15 @@ export const SmartTvGuideModal: React.FC = () => {
   } = useRigStore();
 
   const [activeBrand, setActiveBrand] = useState<'SAMSUNG' | 'LG' | 'SONY' | 'SPLITTER'>('SAMSUNG');
+
+  useEffect(() => {
+    if (!smartTvGuideModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSmartTvGuideModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [smartTvGuideModalOpen, setSmartTvGuideModalOpen]);
 
   if (!smartTvGuideModalOpen) return null;
 
@@ -60,10 +69,10 @@ export const SmartTvGuideModal: React.FC = () => {
         </div>
 
         {/* Brand Selector Rail */}
-        <div className="flex items-center border-b border-[var(--border-color)] bg-[var(--bg-subcard)] px-4 shrink-0 font-mono text-xs overflow-x-auto">
+        <div className="flex items-center border-b border-[var(--border-color)] bg-[var(--bg-subcard)] px-4 shrink-0 font-mono text-xs overflow-x-auto whitespace-nowrap">
           <button
             onClick={() => setActiveBrand('SAMSUNG')}
-            className={`py-3 px-3 border-b-2 font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`py-3 px-3 border-b-2 font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 whitespace-nowrap ${
               activeBrand === 'SAMSUNG'
                 ? 'border-cyan-400 text-cyan-400'
                 : 'border-transparent text-[var(--text-muted)] hover:text-slate-300'
@@ -74,7 +83,7 @@ export const SmartTvGuideModal: React.FC = () => {
 
           <button
             onClick={() => setActiveBrand('LG')}
-            className={`py-3 px-3 border-b-2 font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`py-3 px-3 border-b-2 font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 whitespace-nowrap ${
               activeBrand === 'LG'
                 ? 'border-cyan-400 text-cyan-400'
                 : 'border-transparent text-[var(--text-muted)] hover:text-slate-300'
@@ -85,7 +94,7 @@ export const SmartTvGuideModal: React.FC = () => {
 
           <button
             onClick={() => setActiveBrand('SONY')}
-            className={`py-3 px-3 border-b-2 font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`py-3 px-3 border-b-2 font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 whitespace-nowrap ${
               activeBrand === 'SONY'
                 ? 'border-cyan-400 text-cyan-400'
                 : 'border-transparent text-[var(--text-muted)] hover:text-slate-300'
@@ -96,7 +105,7 @@ export const SmartTvGuideModal: React.FC = () => {
 
           <button
             onClick={() => setActiveBrand('SPLITTER')}
-            className={`py-3 px-3 border-b-2 font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            className={`py-3 px-3 border-b-2 font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0 whitespace-nowrap ${
               activeBrand === 'SPLITTER'
                 ? 'border-amber-400 text-amber-400'
                 : 'border-transparent text-[var(--text-muted)] hover:text-slate-300'
@@ -108,7 +117,7 @@ export const SmartTvGuideModal: React.FC = () => {
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-5 font-mono text-xs flex-1">
+        <div className="p-5 sm:p-6 overflow-y-auto min-h-0 space-y-5 font-mono text-xs flex-1">
           {/* TAB 1: SAMSUNG */}
           {activeBrand === 'SAMSUNG' && (
             <div className="space-y-4">

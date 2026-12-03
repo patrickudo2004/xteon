@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlays",
+  "description": "Minimal least-privilege capabilities for Xteon flash, test pattern, and virtual display overlay windows",
+  "windows": ["xteon_*"],
+  "permissions": [
+    "core:default"
+  ]
+}

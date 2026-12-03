@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRigStore } from '../../store/useRigStore';
 import { X, Sliders, Grid, Monitor, Eye, Check } from 'lucide-react';
 
@@ -26,13 +26,28 @@ export const TestPatternModal: React.FC = () => {
   } = useRigStore();
   const [selectedPattern, setSelectedPattern] = useState(activeTestPattern || 'OVERSCAN');
 
+  useEffect(() => {
+    if (!testPatternModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTestPatternModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [testPatternModalOpen, setTestPatternModalOpen]);
+
   if (!testPatternModalOpen) return null;
 
   const targetDisplay = liveDisplays.find((d) => d.id === activeTestDisplayId);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm select-none animate-fade-in text-[var(--text-primary)]">
-      <div className="w-full max-w-2xl max-h-[90dvh] rounded-2xl bg-[var(--bg-card)] border-2 border-[var(--border-color)] shadow-2xl overflow-hidden flex flex-col">
+    <div
+      onClick={() => setTestPatternModalOpen(false)}
+      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm select-none animate-fade-in text-[var(--text-primary)]"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl max-h-[90dvh] rounded-2xl bg-[var(--bg-card)] border-2 border-[var(--border-color)] shadow-2xl overflow-hidden flex flex-col"
+      >
         {/* Modal Header */}
         <div className="p-4 bg-[var(--bg-header)] border-b border-[var(--border-color)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">

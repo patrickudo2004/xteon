@@ -13,10 +13,20 @@ import {
 import { useRigStore } from '../../store/useRigStore';
 import { DeviceNodeComponent } from '../nodes/DeviceNodeComponent';
 import { CustomCableEdge } from '../edges/CustomCableEdge';
-import { Layers, Sparkles, Plus, CheckCircle2, Clock, Zap } from 'lucide-react';
+import { Layers, Sparkles, CheckCircle2, Clock, Camera } from 'lucide-react';
 
 export const PlannerCanvas: React.FC = () => {
-  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, selectElement, loadSampleRig, liveDisplays } = useRigStore();
+  const {
+    nodes,
+    edges,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    selectElement,
+    loadSampleRig,
+    showCanvasPhotos,
+    toggleShowCanvasPhotos,
+  } = useRigStore();
 
   const nodeTypes = useMemo(() => ({ deviceNode: DeviceNodeComponent as any }), []);
   const edgeTypes = useMemo(() => ({ customCable: CustomCableEdge as any }), []);
@@ -24,6 +34,9 @@ export const PlannerCanvas: React.FC = () => {
   const totalSinks = nodes.filter((n) => n.data.category === 'SINK').length;
   const matchedSinks = nodes.filter((n) => n.data.category === 'SINK' && n.data.convergenceStatus === 'MATCHED').length;
   const convergencePercent = totalSinks > 0 ? Math.round((matchedSinks / totalSinks) * 100) : 0;
+  const totalAttachedPhotos =
+    nodes.reduce((acc, n) => acc + (n.data.photos?.length || 0), 0) +
+    edges.reduce((acc, e) => acc + (e.data?.photos?.length || 0), 0);
 
   return (
     <div
@@ -61,35 +74,59 @@ export const PlannerCanvas: React.FC = () => {
           style={{ width: 140, height: 90 }}
         />
 
-        {/* Live Staging Progress Floating Header Panel */}
-        {totalSinks > 0 && (
-          <Panel position="top-center" className="mt-4">
-            <div className="p-3 rounded-2xl bg-[var(--bg-card)]/90 border border-[var(--border-color)] backdrop-blur-md shadow-2xl flex items-center gap-4 text-xs font-mono">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
-                <span className="font-bold text-[var(--text-primary)]">STAGING CONVERGENCE:</span>
-                <span className="font-bold text-cyan-400">
-                  {matchedSinks} of {totalSinks} Displays Locked ({convergencePercent}%)
-                </span>
-              </div>
+        {/* Live Staging Progress + Inline Map Photo Toggle Floating Header Panel */}
+        {(totalSinks > 0 || totalAttachedPhotos > 0) && (
+          <Panel position="top-center" className="mt-4 max-w-[calc(100%-2rem)]">
+            <div className="p-2.5 sm:p-3 rounded-2xl bg-[var(--bg-card)]/90 border border-[var(--border-color)] backdrop-blur-md shadow-2xl flex flex-wrap items-center justify-center gap-3 text-xs font-mono">
+              {totalSinks > 0 && (
+                <>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
+                    <span className="font-bold text-[var(--text-primary)]">STAGING CONVERGENCE:</span>
+                    <span className="font-bold text-cyan-400">
+                      {matchedSinks} of {totalSinks} Displays Locked ({convergencePercent}%)
+                    </span>
+                  </div>
 
-              <div className="w-28 bg-[var(--bg-subcard)] h-2 rounded-full overflow-hidden border border-[var(--border-color)]">
-                <div
-                  className="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300"
-                  style={{ width: `${convergencePercent}%` }}
-                />
-              </div>
+                  <div className="w-24 bg-[var(--bg-subcard)] h-2 rounded-full overflow-hidden border border-[var(--border-color)]">
+                    <div
+                      className="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300"
+                      style={{ width: `${convergencePercent}%` }}
+                    />
+                  </div>
 
-              {convergencePercent === 100 ? (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30 flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" />
-                  <span>100% REALITY MATCHED</span>
-                </span>
-              ) : (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30 flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  <span>STAGING IN PROGRESS</span>
-                </span>
+                  {convergencePercent === 100 ? (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30 flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>100% REALITY MATCHED</span>
+                    </span>
+                  ) : (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30 flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      <span>STAGING IN PROGRESS</span>
+                    </span>
+                  )}
+                </>
+              )}
+
+              {totalAttachedPhotos > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleShowCanvasPhotos();
+                  }}
+                  className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1.5 cursor-pointer transition ${
+                    showCanvasPhotos
+                      ? 'bg-cyan-500 text-slate-950 border-cyan-300 shadow-sm'
+                      : 'bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border-cyan-500/35'
+                  }`}
+                  title="Expand or collapse all site reference photos directly on the rig map"
+                  data-testid="canvas-toggle-photos-btn"
+                >
+                  <Camera className="w-3 h-3" />
+                  <span>{showCanvasPhotos ? `Hide Map Photos (${totalAttachedPhotos})` : `Show Map Photos (${totalAttachedPhotos})`}</span>
+                </button>
               )}
             </div>
           </Panel>

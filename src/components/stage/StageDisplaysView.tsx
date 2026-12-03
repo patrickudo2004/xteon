@@ -1,23 +1,18 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRigStore } from '../../store/useRigStore';
 import { AppWindowPickerModal } from '../modals/AppWindowPickerModal';
-import { NetworkAdapterInfo, StageLinkSlot, StageSplitLayout } from '../../types';
+import { NetworkAdapterInfo, StageLinkSlot } from '../../types';
 import {
   Tv,
   Monitor,
   AppWindow,
-  Columns2,
-  Radio,
   QrCode,
-  Shield,
-  Coffee,
   CheckCircle2,
   AlertTriangle,
   Send,
   Zap,
   Snowflake,
   EyeOff,
-  RefreshCw,
   ExternalLink,
   Laptop,
   Maximize2,
@@ -27,20 +22,30 @@ import {
   Tablet,
   Wifi,
   Cable,
-  Sparkles,
-  Settings,
   Sliders,
-  Edit3,
   Copy,
   Check,
   X,
   Plus,
-  Play,
   Square,
-  ChevronRight,
-  Layers,
   MessageSquare,
+  RefreshCw,
 } from 'lucide-react';
+
+const ZONE_PRESETS = [
+  'Stage Center / Lectern',
+  'Downstage Left',
+  'Downstage Right',
+  'FOH Control Booth',
+  'Backstage / Green Room',
+];
+
+const WHISPER_PRESETS = [
+  '2 minutes remaining',
+  'Wrap up cue',
+  'Next presenter ready',
+  'Check microphone level',
+];
 
 export const StageDisplaysView: React.FC = () => {
   const {
@@ -60,13 +65,14 @@ export const StageDisplaysView: React.FC = () => {
     clearAllStageLinkWhispers,
     companionStatus,
     routeOsWindow,
+    restoreOsWindowBehind,
     recallStrayOsWindows,
-    triggerOsDisplayExtend,
     openOsDisplaySettings,
     stopStageLinkStream,
     deleteStageLinkSlot,
     upsertStageLinkSlot,
     closeVirtualExtendedDisplay,
+    showToast,
   } = useRigStore();
 
   const [pickerModalOpen, setPickerModalOpen] = useState(false);
@@ -74,214 +80,177 @@ export const StageDisplaysView: React.FC = () => {
   const [whisperInput, setWhisperInput] = useState('');
   const [whisperTone, setWhisperTone] = useState<'INFO' | 'WARN' | 'CRITICAL'>('WARN');
   const [whisperDuration, setWhisperDuration] = useState<number>(15);
-  const [whisperRecipientId, setWhisperRecipientId] = useState<string>('ALL');
-  const [broadcastWhisperInput, setBroadcastWhisperInput] = useState('');
-  const [broadcastTone, setBroadcastTone] = useState<'INFO' | 'WARN' | 'CRITICAL'>('WARN');
-  const [slotWhisperDrafts, setSlotWhisperDrafts] = useState<Record<string, string>>({});
-  const [recallSuccessMsg, setRecallSuccessMsg] = useState('');
+  const [whisperTargetId, setWhisperTargetId] = useState<string>('ALL');
   const [copiedLinkSlotId, setCopiedLinkSlotId] = useState<string | null>(null);
 
-  // Multi-Variety Device Configuration Drawer State
+  // Device Configuration Drawer State
   const [editingSlotForDrawer, setEditingSlotForDrawer] = useState<StageLinkSlot | null>(null);
   const [drawerName, setDrawerName] = useState('');
   const [drawerZone, setDrawerZone] = useState('');
   const [drawerMode, setDrawerMode] = useState<'WINDOW' | 'DISPLAY'>('WINDOW');
   const [drawerFps, setDrawerFps] = useState<number>(30);
   const [drawerMaxWidth, setDrawerMaxWidth] = useState<number>(1280);
+  const [drawerTransportMode, setDrawerTransportMode] = useState<'AUTO' | 'WEBRTC' | 'CANVAS_WS'>('AUTO');
   const [drawerPrimarySourceId, setDrawerPrimarySourceId] = useState('');
   const [drawerPrimarySourceLabel, setDrawerPrimarySourceLabel] = useState('');
 
-  // Primary active stage slot
-  const primarySlot = useMemo(
-    () => stageLinkSlots[0] || null,
-    [stageLinkSlots]
+  const liveEditingSlot = useMemo(
+    () =>
+      editingSlotForDrawer
+        ? stageLinkSlots.find((s) => s.id === editingSlotForDrawer.id) || editingSlotForDrawer
+        : null,
+    [editingSlotForDrawer, stageLinkSlots]
   );
 
+  const primarySlot = useMemo(() => stageLinkSlots[0] || null, [stageLinkSlots]);
+
   useEffect(() => {
-    // Automatically close any legacy virtual display window so it never interferes or freezes the app
     closeVirtualExtendedDisplay().catch(() => {});
     refreshStageLinkSlots(true);
     refreshOsWindows();
     refreshCompanionStatus();
-    const interval = setInterval(() => {
-      refreshStageLinkSlots(false);
-      refreshCompanionStatus();
-    }, 1000);
-    return () => clearInterval(interval);
   }, []);
 
-  // Check if a second physical or virtual display is detected by Windows / OS
-  const secondaryDisplay = useMemo(
-    () => liveDisplays.find((d) => d.osIndex > 1 && d.id !== 'display-virtual-stage') || null,
-    [liveDisplays]
-  );
+  useEffect(() => {
+    if (!editingSlotForDrawer) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditingSlotForDrawer(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingSlotForDrawer]);
 
-  // Wired secondary physical displays (HDMI, DP, USB-C)
   const wiredDisplays = useMemo(
     () => liveDisplays.filter((d) => d.osIndex > 1 && d.id !== 'display-virtual-stage'),
     [liveDisplays]
   );
 
-  // Check if Xteon Virtual Extended Stage Display is currently running
-  const virtualDisplay = useMemo(
-    () => liveDisplays.find((d) => d.id === 'display-virtual-stage') || null,
-    [liveDisplays]
-  );
+  const secondaryDisplay = wiredDisplays[0] || null;
 
-  const effectiveSecondaryDisplay = secondaryDisplay || virtualDisplay;
-
-  // Preferred network interface
   const preferredInterface = useMemo(() => {
     const ifaces = companionStatus?.interfaces || [];
     return ifaces.find((i: NetworkAdapterInfo) => i.is_preferred) || ifaces[0] || null;
   }, [companionStatus]);
 
-  // Total active connected clients on live stage slots
-  const totalConnectedClients = useMemo(() => {
-    return stageLinkSlots.reduce((acc, s) => acc + (s.connected_clients || 0), 0);
-  }, [stageLinkSlots]);
+  const totalConnectedClients = useMemo(
+    () => stageLinkSlots.reduce((acc, s) => acc + (s.connected_clients || 0), 0),
+    [stageLinkSlots]
+  );
 
-  // Instantly stream host desktop screen (Display 1) at 60 FPS zero-install
+  const notify = (title: string, tone: 'SUCCESS' | 'INFO' | 'WARN' = 'SUCCESS') => {
+    showToast({ title, tone }, 3200);
+  };
+
   const handleStreamDesktop = async (slotId?: string) => {
     const targetSlotId = slotId || primarySlot?.id || 'stage-1';
     const currentSlot = stageLinkSlots.find((s) => s.id === targetSlotId) || primarySlot;
     await upsertStageLinkSlot({
       id: targetSlotId,
-      name: currentSlot?.name || 'External Monitor',
-      stage_zone: currentSlot?.stage_zone || 'Pulpit Altar',
+      name: currentSlot?.name || 'Stage Confidence Monitor',
+      stage_zone: currentSlot?.stage_zone || 'Stage Center / Lectern',
       source_mode: 'DISPLAY',
       primary_source_id: 'D:display-1',
       primary_source_label: 'Desktop Screen (Host Laptop)',
-      target_fps: 60,
-      max_width: 1920,
+      target_fps: currentSlot?.target_fps || 30,
+      max_width: currentSlot?.max_width || 1280,
     });
     await refreshStageLinkSlots(true);
-    setRecallSuccessMsg('Broadcasting host laptop screen (Display 1) at 60 FPS zero-install!');
-    setTimeout(() => setRecallSuccessMsg(''), 4000);
+    notify('Streaming Host Desktop to Stage Receiver');
   };
 
-  // Stream projector screen (Display 2) directly to connected receivers
   const handleStreamProjectorScreen = async (slotId?: string) => {
-    const targetDisp = secondaryDisplay || liveDisplays.find((d) => d.osIndex > 1 && d.id !== 'display-virtual-stage');
-    if (!targetDisp) {
-      setRecallSuccessMsg('No projector or secondary display detected yet. Click "Activate Windows Extend" first.');
-      setTimeout(() => setRecallSuccessMsg(''), 3500);
+    if (!secondaryDisplay) {
+      notify('No secondary physical display detected', 'WARN');
       return;
     }
     const targetSlotId = slotId || primarySlot?.id || 'stage-1';
     const currentSlot = stageLinkSlots.find((s) => s.id === targetSlotId) || primarySlot;
     await upsertStageLinkSlot({
       id: targetSlotId,
-      name: currentSlot?.name || 'Projector Confidence Screen',
-      stage_zone: currentSlot?.stage_zone || 'Pulpit Altar',
+      name: currentSlot?.name || 'Stage Confidence Monitor',
+      stage_zone: currentSlot?.stage_zone || 'Stage Center / Lectern',
       source_mode: 'DISPLAY',
-      primary_source_id: `D:${targetDisp.id}`,
-      primary_source_label: `Display ${targetDisp.osIndex}: ${targetDisp.customAlias || targetDisp.name} (Projector)`,
-      target_fps: 60,
-      max_width: 1920,
+      primary_source_id: `D:${secondaryDisplay.id}`,
+      primary_source_label: `Display ${secondaryDisplay.osIndex}: ${secondaryDisplay.customAlias || secondaryDisplay.name}`,
+      target_fps: currentSlot?.target_fps || 30,
+      max_width: currentSlot?.max_width || 1280,
     });
     await refreshStageLinkSlots(true);
-    setRecallSuccessMsg(`Broadcasting Projector Screen (Display ${targetDisp.osIndex}) to receiver!`);
-    setTimeout(() => setRecallSuccessMsg(''), 4000);
+    notify(`Streaming Display ${secondaryDisplay.osIndex} to Stage Receiver`);
   };
 
-  // Open native OS Display Settings
-  const handleOpenDisplaySettings = async () => {
-    try {
-      await openOsDisplaySettings();
-    } catch (e) {
-      console.warn('Open display settings error:', e);
-    }
+  const handleRestoreMinimizedSource = async (sourceId: string) => {
+    const hwnd = sourceId.replace(/^W:/, '');
+    await restoreOsWindowBehind(hwnd);
+    await refreshStageLinkSlots(true);
+    notify('Restored source window quietly behind FOH');
   };
 
-  // Teleport the first detected timer/presentation window to Display 2 borderless
-  const handleTeleportToDisplay2 = async () => {
-    const targetDisp = effectiveSecondaryDisplay;
+  const formatResTier = (maxWidth?: number) => {
+    const w = maxWidth || 1280;
+    if (w <= 960) return '540p';
+    if (w <= 1280) return '720p HD';
+    return '1080p HD';
+  };
+
+  const handleTeleportToDisplay = async (targetDisp = secondaryDisplay) => {
     if (!targetDisp) return;
     const targetWin = osWindows.find((w) => !w.is_xteon_self);
     if (!targetWin) return;
-
     await routeOsWindow(targetWin.hwnd_id, targetDisp.id, true, true);
-    setRecallSuccessMsg(`Routed "${targetWin.title}" to Extended Stage Display`);
-    setTimeout(() => setRecallSuccessMsg(''), 3000);
+    notify(`Snapped "${targetWin.title}" to Display ${targetDisp.osIndex}`);
   };
 
-  // Emergency Recall Stray Windows to Laptop
   const handleRecallWindows = async () => {
     const rescued = await recallStrayOsWindows();
-    setRecallSuccessMsg(`Rescued ${rescued} window(s) to primary laptop display`);
-    setTimeout(() => setRecallSuccessMsg(''), 3000);
+    notify(rescued > 0 ? `Rescued ${rescued} window(s) back to primary screen` : 'All stage displays clear', 'INFO');
   };
 
-  // Send Stage Whisper message
-  const handleSendWhisper = async () => {
-    if (!whisperInput.trim()) return;
-    if (whisperRecipientId === 'ALL') {
-      await broadcastStageLinkWhisper(whisperInput, whisperTone, whisperDuration);
-      setRecallSuccessMsg(`Broadcasted to all screens: "${whisperInput}"`);
+  const handleSendWhisper = async (overrideText?: string) => {
+    const text = (overrideText ?? whisperInput).trim();
+    if (!text) return;
+
+    if (whisperTargetId === 'ALL') {
+      await broadcastStageLinkWhisper(text, whisperTone, whisperDuration);
+      notify(`Broadcasted cue to all screens: "${text}"`);
     } else {
-      await sendStageLinkWhisper(whisperRecipientId, whisperInput, whisperTone, whisperDuration);
-      const targetSlot = stageLinkSlots.find((s) => s.id === whisperRecipientId);
-      setRecallSuccessMsg(`Sent whisper to ${targetSlot?.name || whisperRecipientId}: "${whisperInput}"`);
+      await sendStageLinkWhisper(whisperTargetId, text, whisperTone, whisperDuration);
+      const targetSlot = stageLinkSlots.find((s) => s.id === whisperTargetId);
+      notify(`Sent cue to ${targetSlot?.name || whisperTargetId}: "${text}"`);
     }
-    setWhisperInput('');
-    setTimeout(() => setRecallSuccessMsg(''), 4000);
+    if (!overrideText) setWhisperInput('');
   };
 
   const handleClearWhisper = async () => {
-    if (whisperRecipientId === 'ALL') {
+    if (whisperTargetId === 'ALL') {
       await clearAllStageLinkWhispers();
-      setRecallSuccessMsg('Cleared whispers from all stage screens');
+      notify('Cleared cues on all stage screens', 'INFO');
     } else {
-      await clearStageLinkWhisper(whisperRecipientId);
-      setRecallSuccessMsg(`Cleared whisper on ${whisperRecipientId}`);
+      await clearStageLinkWhisper(whisperTargetId);
+      notify('Cleared active cue', 'INFO');
     }
-    setTimeout(() => setRecallSuccessMsg(''), 3000);
   };
 
-  const handleBroadcastWhisper = async () => {
-    if (!broadcastWhisperInput.trim()) return;
-    await broadcastStageLinkWhisper(broadcastWhisperInput, broadcastTone, 15);
-    setRecallSuccessMsg(`Broadcasted alert to all stage screens: "${broadcastWhisperInput.trim()}"`);
-    setBroadcastWhisperInput('');
-    setTimeout(() => setRecallSuccessMsg(''), 4000);
-  };
-
-  const handleClearAllWhispers = async () => {
-    await clearAllStageLinkWhispers();
-    setRecallSuccessMsg('Cleared whispers from all stage screens');
-    setTimeout(() => setRecallSuccessMsg(''), 3000);
-  };
-
-  const handleSendTargetedWhisper = async (slotId: string, customText?: string) => {
-    const text = customText || slotWhisperDrafts[slotId];
-    if (!text || !text.trim()) return;
-    await sendStageLinkWhisper(slotId, text.trim(), 'WARN', 15);
-    setSlotWhisperDrafts((prev) => ({ ...prev, [slotId]: '' }));
-    setRecallSuccessMsg(`Sent cue to screen: "${text.trim()}"`);
-    setTimeout(() => setRecallSuccessMsg(''), 3000);
-  };
-
-  // Open Drawer for a specific slot
   const handleOpenDrawer = (slot: StageLinkSlot) => {
     setEditingSlotForDrawer(slot);
-    setDrawerName(slot.name || 'Stage Receiver');
-    setDrawerZone(slot.stage_zone || 'Pulpit Altar');
+    setDrawerName(slot.name || 'Stage Confidence Monitor');
+    setDrawerZone(slot.stage_zone || 'Stage Center / Lectern');
     setDrawerMode(slot.source_mode === 'DISPLAY' ? 'DISPLAY' : 'WINDOW');
     setDrawerFps(slot.target_fps || 30);
     setDrawerMaxWidth(slot.max_width || 1280);
+    setDrawerTransportMode(
+      slot.transport_mode === 'WEBRTC' || slot.transport_mode === 'CANVAS_WS' ? slot.transport_mode : 'AUTO'
+    );
     setDrawerPrimarySourceId(slot.primary_source_id || '');
     setDrawerPrimarySourceLabel(slot.primary_source_label || '');
   };
 
-  // Save changes from Drawer
   const handleSaveDrawer = async () => {
     if (!editingSlotForDrawer) return;
-
     await upsertStageLinkSlot({
       id: editingSlotForDrawer.id,
-      name: drawerName.trim() || 'Stage Receiver',
-      stage_zone: drawerZone.trim() || 'Pulpit Altar',
+      name: drawerName.trim() || 'Stage Confidence Monitor',
+      stage_zone: drawerZone.trim() || 'Stage Center / Lectern',
       source_mode: drawerMode,
       primary_source_id: drawerPrimarySourceId,
       primary_source_label: drawerPrimarySourceLabel,
@@ -290,34 +259,31 @@ export const StageDisplaysView: React.FC = () => {
       split_layout: null,
       target_fps: drawerFps,
       max_width: drawerMaxWidth,
+      transport_mode: drawerTransportMode,
     });
     setEditingSlotForDrawer(null);
-    setRecallSuccessMsg(`Updated stage receiver "${drawerName || editingSlotForDrawer.name}"`);
-    setTimeout(() => setRecallSuccessMsg(''), 3000);
+    notify(`Saved settings for "${drawerName.trim() || editingSlotForDrawer.name}"`);
     await refreshStageLinkSlots(true);
   };
 
-  // Delete slot from Drawer
   const handleDeleteFromDrawer = async () => {
     if (!editingSlotForDrawer) return;
     await deleteStageLinkSlot(editingSlotForDrawer.id);
     setEditingSlotForDrawer(null);
-    setRecallSuccessMsg('Stage receiver disconnected and removed');
-    setTimeout(() => setRecallSuccessMsg(''), 3000);
+    notify('Stage receiver removed', 'INFO');
     await refreshStageLinkSlots(true);
   };
 
-  // Add a new stage receiver slot and display its pairing QR code
   const handleAddStageReceiver = async () => {
     const slotCount = stageLinkSlots.length;
     const newSlot = await upsertStageLinkSlot({
-      name: slotCount === 0 ? 'Pulpit Confidence Screen' : `Stage Receiver ${slotCount + 1}`,
-      stage_zone: slotCount === 0 ? 'Pulpit Altar' : slotCount === 1 ? 'Downstage Wedge' : 'Choir Loft',
+      name: slotCount === 0 ? 'Stage Confidence Monitor' : `Stage Receiver ${slotCount + 1}`,
+      stage_zone: ZONE_PRESETS[slotCount % ZONE_PRESETS.length],
       source_mode: 'DISPLAY',
       primary_source_id: 'D:display-1',
       primary_source_label: 'Desktop Screen (Host Laptop)',
       target_fps: 30,
-      max_width: 1920,
+      max_width: 1280,
     });
     await refreshStageLinkSlots(true);
     if (newSlot) {
@@ -325,7 +291,6 @@ export const StageDisplaysView: React.FC = () => {
     }
   };
 
-  // Copy direct device URL
   const handleCopySlotLink = (slotId: string) => {
     const ip = preferredInterface?.ip || companionStatus?.host || 'localhost';
     const key = companionStatus?.session_token ? `?key=${encodeURIComponent(companionStatus.session_token)}` : '';
@@ -334,46 +299,33 @@ export const StageDisplaysView: React.FC = () => {
       navigator.clipboard.writeText(url);
     }
     setCopiedLinkSlotId(slotId);
-    setTimeout(() => setCopiedLinkSlotId(null), 2500);
+    notify('Copied receiver link to clipboard', 'INFO');
+    setTimeout(() => setCopiedLinkSlotId(null), 2000);
   };
 
-  // Stop sharing active feed
   const handleStopSharing = async (slotId?: string) => {
     await stopStageLinkStream(slotId);
-    setRecallSuccessMsg('Screen sharing ended. Stage receiver returned to standby.');
-    setTimeout(() => setRecallSuccessMsg(''), 3000);
+    notify('Feed stopped — receiver in standby', 'INFO');
   };
 
-  // Preset location chips
-  const LOCATION_PRESETS = [
-    'Pulpit Altar',
-    'Downstage Wedge',
-    'Choir Loft',
-    'FOH Control Booth',
-    'Pastor Study / Green Room',
-  ];
-
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-[var(--bg-primary)] p-4 sm:p-6 lg:p-8 space-y-6">
-      {/* Top Banner Header */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-[var(--border-color)]">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400">
-              <Tv className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black font-mono tracking-tight text-[var(--text-primary)]">
-                STAGE DISPLAYS & EXTENDED MONITORS
-              </h1>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Turn tablets, phones, or wired screens into pulpit confidence monitors and extended desktops.
-              </p>
-            </div>
+    <div className="flex-1 h-full overflow-y-auto bg-[var(--bg-primary)] p-4 sm:p-6 space-y-5">
+      {/* Compact Header */}
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pb-4 border-b border-[var(--border-color)]">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 shrink-0">
+            <Tv className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-lg sm:text-xl font-black font-mono tracking-tight text-[var(--text-primary)]">
+              STAGE DISPLAYS &amp; WIRELESS MONITORS
+            </h1>
+            <p className="text-xs text-[var(--text-muted)]">
+              Cast any live application window or display feed to stage tablets, phones, and external monitors over local Wi-Fi.
+            </p>
           </div>
         </div>
 
-        {/* Status Badges & Quick Connect */}
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           {preferredInterface && (
             <div className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono flex items-center gap-2">
@@ -382,15 +334,14 @@ export const StageDisplaysView: React.FC = () => {
               ) : (
                 <Wifi className="w-3.5 h-3.5 text-cyan-400" />
               )}
-              <span className="text-[var(--text-muted)]">{preferredInterface.name}:</span>
-              <span className="font-bold text-[var(--text-primary)]">{preferredInterface.ip}</span>
+              <span className="font-bold text-[var(--text-primary)]">{preferredInterface.ip}:8765</span>
             </div>
           )}
 
           <button
             onClick={() => openQrForStageSlot('AUTO_STAGE')}
-            className="px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold font-mono text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer ml-auto md:ml-0 min-h-[34px]"
-            title="Scan Universal QR code with any tablet or phone to connect as a stage receiver"
+            className="px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold font-mono text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer ml-auto md:ml-0 min-h-[36px]"
+            data-testid="stage-pair-qr-btn"
           >
             <QrCode className="w-3.5 h-3.5" />
             <span>Pair Stage Device (QR)</span>
@@ -398,158 +349,168 @@ export const StageDisplaysView: React.FC = () => {
         </div>
       </div>
 
-      {recallSuccessMsg && (
-        <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono flex items-center gap-2 animate-fadeIn">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-          <span>{recallSuccessMsg}</span>
-        </div>
-      )}
-
-      {/* Primary Active Broadcast Source Caster (Brand-Agnostic, Multi-Source Hub) */}
-      <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm flex flex-col justify-between gap-5 relative overflow-hidden">
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300">
-                <AppWindow className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="font-bold font-mono text-base text-[var(--text-primary)]">
-                    Active Broadcast Source Caster
-                  </h2>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono font-bold">
-                    60 FPS ZERO-LATENCY
-                  </span>
-                </div>
-                <div className="text-xs text-[var(--text-muted)]">
-                  Zero-install real-time streaming of any application window or display surface to connected stage devices
-                </div>
-              </div>
+      {/* Section 1: Active Broadcast Source Caster (Primary Control Deck) */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 shrink-0">
+              <AppWindow className="w-4 h-4" />
             </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {primarySlot?.is_frozen ? (
-                <span className="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 text-[11px] font-mono font-bold flex items-center gap-1.5">
-                  <Snowflake className="w-3 h-3" />
-                  <span>FROZEN FRAME ACTIVE</span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-bold font-mono text-sm sm:text-base text-[var(--text-primary)]">
+                  Active Broadcast Source Caster
+                </h2>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono font-bold">
+                  LOW-LATENCY LIVE STREAM
                 </span>
-              ) : primarySlot?.is_blackout ? (
-                <span className="px-2.5 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/40 text-[11px] font-mono font-bold flex items-center gap-1.5">
-                  <Square className="w-3 h-3 fill-current" />
-                  <span>BLACKOUT ACTIVE</span>
-                </span>
-              ) : primarySlot?.primary_source_label ? (
-                <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[11px] font-mono font-bold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>LIVE BROADCASTING</span>
-                </span>
-              ) : (
-                <span className="px-2.5 py-1 rounded-full bg-[var(--bg-subcard)] text-[var(--text-muted)] border border-[var(--border-color)] text-[11px] font-mono font-bold">
-                  STANDBY • READY
-                </span>
-              )}
+              </div>
+              <div className="text-xs text-[var(--text-muted)]">
+                Auto-recovers minimized windows behind FOH &amp; auto-reattaches if your timer or app restarts
+              </div>
             </div>
           </div>
 
-          {/* Currently Streaming Preview Tile */}
-          <div className="p-3.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0 flex-1">
-              <div className="p-3 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-amber-300 text-xl shrink-0">
-                {primarySlot?.source_mode === 'DISPLAY' ? '🖥️' : '🪟'}
-              </div>
-              <div className="min-w-0 space-y-0.5 flex-1">
-                <div className="text-sm font-bold text-[var(--text-primary)] truncate">
-                  {primarySlot?.primary_source_label || 'Standby — Ready for source assignment'}
-                </div>
-                <div className="text-xs text-[var(--text-muted)] font-mono flex items-center gap-2">
-                  <span>Mode: {primarySlot?.source_mode || 'WINDOW'}</span>
-                  <span>•</span>
-                  <span>Target: {primarySlot?.target_fps || 60} FPS</span>
-                  <span>•</span>
-                  <span className="text-emerald-400 font-bold">{primarySlot?.live_fps || 0} FPS Live</span>
-                  {secondaryDisplay && (
-                    <>
-                      <span>•</span>
-                      <span className="text-blue-300">Screen 2 Detected</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                onClick={() => {
-                  setPickerTargetSlotId(primarySlot?.id);
-                  setPickerModalOpen(true);
-                }}
-                className="px-3.5 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[38px]"
-                title="Select any active application window, presentation display, or split view"
-              >
-                <AppWindow className="w-3.5 h-3.5 text-amber-400" />
-                <span>{primarySlot?.primary_source_label ? 'Change Source...' : 'Select Source Window...'}</span>
-              </button>
-
-              <button
-                onClick={() => handleStreamDesktop()}
-                className="px-3 py-2 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-mono font-medium transition flex items-center gap-1.5 cursor-pointer min-h-[38px]"
-                title="Immediately stream primary host desktop screen"
-              >
-                <Laptop className="w-3.5 h-3.5" />
-                <span>Stream Desktop</span>
-              </button>
-
-              {secondaryDisplay && (
-                <button
-                  onClick={() => handleStreamProjectorScreen(primarySlot?.id)}
-                  className="px-3 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[38px]"
-                  title="Stream physical second screen / projector output directly"
-                >
-                  <Monitor className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Stream Display {secondaryDisplay.osIndex}</span>
-                </button>
-              )}
-
-              {primarySlot?.primary_source_label && (
-                <button
-                  onClick={() => handleStopSharing(primarySlot.id)}
-                  className="px-3 py-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-mono font-bold transition cursor-pointer flex items-center gap-1.5 min-h-[38px]"
-                  title="Stop sharing feed to stage receivers"
-                >
-                  <Square className="w-3 h-3 fill-current" />
-                  <span>Stop Sharing</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Operator Broadcast Control Strip */}
-        {primarySlot && (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t border-[var(--border-color)]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-mono uppercase font-bold text-[var(--text-muted)] mr-1">
-                Broadcast Controls:
+          <div className="flex items-center gap-2 shrink-0">
+            {primarySlot?.is_frozen ? (
+              <span className="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 text-[11px] font-mono font-bold flex items-center gap-1.5">
+                <Snowflake className="w-3 h-3" />
+                <span>FROZEN</span>
               </span>
+            ) : primarySlot?.is_blackout ? (
+              <span className="px-2.5 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/40 text-[11px] font-mono font-bold flex items-center gap-1.5">
+                <Square className="w-3 h-3 fill-current" />
+                <span>BLACKOUT</span>
+              </span>
+            ) : primarySlot?.primary_source_label ? (
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[11px] font-mono font-bold flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>LIVE • {primarySlot.live_fps || 0} FPS</span>
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full bg-[var(--bg-subcard)] text-[var(--text-muted)] border border-[var(--border-color)] text-[11px] font-mono font-bold">
+                STANDBY
+              </span>
+            )}
+          </div>
+        </div>
 
+        {/* Source Warning Alert if Minimized or Closed */}
+        {primarySlot?.source_minimized && (
+          <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-mono flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>Source window minimized — Auto-Keep-Alive restoring behind FOH so your stage display stays live.</span>
+            </span>
+            <button
+              onClick={() => handleRestoreMinimizedSource(primarySlot.primary_source_id)}
+              className="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs cursor-pointer"
+            >
+              Restore Behind Now
+            </button>
+          </div>
+        )}
+
+        {primarySlot?.source_missing && primarySlot.primary_source_id && (
+          <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-mono flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>Source app "{primarySlot.primary_source_label}" was closed — reopen it to auto-resume, or select another source.</span>
+            </span>
+            <button
+              onClick={() => {
+                setPickerTargetSlotId(primarySlot.id);
+                setPickerModalOpen(true);
+              }}
+              className="px-3 py-1 rounded-lg bg-rose-500 text-white font-bold text-xs cursor-pointer"
+            >
+              Change Source
+            </button>
+          </div>
+        )}
+
+        {/* Active Source Row */}
+        <div className="p-3.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="p-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-lg shrink-0">
+              {primarySlot?.source_mode === 'DISPLAY' ? '🖥️' : '🪟'}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-bold text-[var(--text-primary)] truncate">
+                {primarySlot?.primary_source_label || 'Standby — Select an application window or screen'}
+              </div>
+              <div className="text-xs text-[var(--text-muted)] font-mono flex flex-wrap items-center gap-2">
+                <span>Mode: {primarySlot?.source_mode || 'WINDOW'}</span>
+                <span>•</span>
+                <span>Target: {primarySlot?.target_fps || 30} FPS</span>
+                <span>•</span>
+                <span>Quality: {formatResTier(primarySlot?.max_width)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              onClick={() => {
+                setPickerTargetSlotId(primarySlot?.id);
+                setPickerModalOpen(true);
+              }}
+              className="px-3.5 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[36px]"
+              data-testid="stage-select-source-btn"
+            >
+              <AppWindow className="w-3.5 h-3.5 text-amber-400" />
+              <span>{primarySlot?.primary_source_label ? 'Change Source...' : 'Select Source Window...'}</span>
+            </button>
+
+            <button
+              onClick={() => handleStreamDesktop()}
+              className="px-3 py-2 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-mono font-medium transition flex items-center gap-1.5 cursor-pointer min-h-[36px]"
+            >
+              <Laptop className="w-3.5 h-3.5" />
+              <span>Stream Desktop</span>
+            </button>
+
+            {secondaryDisplay && (
+              <button
+                onClick={() => handleStreamProjectorScreen(primarySlot?.id)}
+                className="px-3 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/40 text-blue-300 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[36px]"
+              >
+                <Monitor className="w-3.5 h-3.5" />
+                <span>Stream Display {secondaryDisplay.osIndex}</span>
+              </button>
+            )}
+
+            {primarySlot?.primary_source_label && (
+              <button
+                onClick={() => handleStopSharing(primarySlot.id)}
+                className="px-3 py-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-mono font-bold transition cursor-pointer flex items-center gap-1.5 min-h-[36px]"
+              >
+                <Square className="w-3 h-3 fill-current" />
+                <span>Stop</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Single-Row Operator Broadcast Controls */}
+        {primarySlot && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-color)]">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => flashStageLinkSlot(primarySlot.id)}
-                className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[34px]"
-                title="Flash visual beacon border on confidence screen"
+                className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer"
               >
-                <Zap className="w-3.5 h-3.5 text-amber-400" />
-                <span>Flash Attention</span>
+                <Zap className="w-3.5 h-3.5" />
+                <span>Flash</span>
               </button>
 
               <button
                 onClick={() => setStageLinkSlotFreeze(primarySlot.id, !primarySlot.is_frozen)}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[34px] ${
+                className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   primarySlot.is_frozen
                     ? 'bg-blue-500 text-slate-950 border-blue-400'
                     : 'bg-[var(--bg-subcard)] hover:bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-color)]'
                 }`}
-                title="Hold current frame on stage devices while switching confidential content"
               >
                 <Snowflake className="w-3.5 h-3.5" />
                 <span>{primarySlot.is_frozen ? 'Unfreeze' : 'Freeze Frame'}</span>
@@ -557,12 +518,11 @@ export const StageDisplaysView: React.FC = () => {
 
               <button
                 onClick={() => setStageLinkSlotBlackout(primarySlot.id, !primarySlot.is_blackout)}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[34px] ${
+                className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer ${
                   primarySlot.is_blackout
                     ? 'bg-red-500 text-white border-red-400'
                     : 'bg-[var(--bg-subcard)] hover:bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-color)]'
                 }`}
-                title="Emergency blackout — instant cut to black"
               >
                 <EyeOff className="w-3.5 h-3.5" />
                 <span>{primarySlot.is_blackout ? 'Restore Feed' : 'Blackout'}</span>
@@ -572,9 +532,8 @@ export const StageDisplaysView: React.FC = () => {
             <div className="flex items-center gap-2 ml-auto">
               {secondaryDisplay && (
                 <button
-                  onClick={handleTeleportToDisplay2}
-                  className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] transition flex items-center gap-1 cursor-pointer min-h-[34px]"
-                  title="Snap active window borderless to Display 2"
+                  onClick={() => handleTeleportToDisplay(secondaryDisplay)}
+                  className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] transition flex items-center gap-1 cursor-pointer"
                 >
                   <Maximize2 className="w-3 h-3 text-blue-400" />
                   <span>Snap to Display {secondaryDisplay.osIndex}</span>
@@ -583,180 +542,177 @@ export const StageDisplaysView: React.FC = () => {
 
               <button
                 onClick={handleRecallWindows}
-                className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] transition flex items-center gap-1 cursor-pointer min-h-[34px]"
-                title="Recall any off-screen or lost windows back onto primary screen"
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] transition flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3 text-amber-400" />
-                <span>Recall Windows</span>
+                <span>Recall Stray Windows</span>
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* CONNECTED RECEIVERS & MONITORS HUD (ENHANCED MULTI-DEVICE MANAGEMENT) */}
-      <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Section 2: Unified Single Stage Whisper Bar (Replaces 3 Duplicate Whisper UIs) */}
+      <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-amber-400 font-mono text-xs font-bold uppercase tracking-wider">
+            <MessageSquare className="w-4 h-4" />
+            <span>Stage Whisper (Silent Cue Messenger)</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {WHISPER_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                onClick={() => handleSendWhisper(preset)}
+                className="px-2 py-0.5 rounded-md bg-[var(--bg-subcard)] hover:bg-amber-500/15 border border-[var(--border-color)] hover:border-amber-500/40 text-[10px] font-mono text-[var(--text-muted)] hover:text-amber-300 transition cursor-pointer"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col md:flex-row md:flex-wrap items-stretch md:items-center gap-2">
+          <select
+            value={whisperTargetId}
+            onChange={(e) => setWhisperTargetId(e.target.value)}
+            className="min-w-0 px-2.5 py-2 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono font-bold text-[var(--text-primary)] focus:outline-none md:max-w-[190px]"
+            aria-label="Whisper target receiver"
+          >
+            <option value="ALL">All Receivers</option>
+            {stageLinkSlots.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            value={whisperInput}
+            onChange={(e) => setWhisperInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSendWhisper()}
+            placeholder="Send a silent banner cue to stage monitors..."
+            className="flex-1 min-w-[160px] px-3 py-2 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-amber-400"
+            data-testid="stage-whisper-input"
+          />
+
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <select
+              value={whisperTone}
+              onChange={(e) => setWhisperTone(e.target.value as 'INFO' | 'WARN' | 'CRITICAL')}
+              className="px-2 py-2 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)]"
+              aria-label="Whisper severity"
+            >
+              <option value="INFO">Info</option>
+              <option value="WARN">Warn</option>
+              <option value="CRITICAL">Alert</option>
+            </select>
+
+            <select
+              value={whisperDuration}
+              onChange={(e) => setWhisperDuration(Number(e.target.value))}
+              className="px-2 py-2 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)]"
+              aria-label="Whisper duration"
+            >
+              <option value={10}>10s</option>
+              <option value={15}>15s</option>
+              <option value={30}>30s</option>
+              <option value={0}>Hold</option>
+            </select>
+
+            <button
+              onClick={() => handleSendWhisper()}
+              disabled={!whisperInput.trim()}
+              className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-bold font-mono text-xs flex items-center gap-1.5 transition cursor-pointer"
+              data-testid="stage-whisper-send-btn"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Send</span>
+            </button>
+
+            <button
+              onClick={handleClearWhisper}
+              className="px-2.5 py-2 rounded-lg bg-[var(--bg-subcard)] hover:bg-red-500/20 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-color)] text-xs font-mono flex items-center gap-1 transition cursor-pointer"
+              title="Clear active cues"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Section 3: Connected Stage Receivers & Wired Monitors Grid */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Smartphone className="w-5 h-5 text-emerald-400" />
             <div>
               <h2 className="font-bold font-mono text-sm sm:text-base text-[var(--text-primary)]">
-                Connected Stage Receivers & Monitors
+                Connected Stage Receivers ({totalConnectedClients + wiredDisplays.length} Active)
               </h2>
               <div className="text-[11px] text-[var(--text-muted)]">
-                Live phones, tablets, smart screens, and wired external confidence displays
+                {stageLinkSlots.length} Wireless Slot{stageLinkSlots.length === 1 ? '' : 's'} • {wiredDisplays.length} Wired Monitor{wiredDisplays.length === 1 ? '' : 's'}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold">
-              {totalConnectedClients + wiredDisplays.length} Active ({stageLinkSlots.length} Wireless, {wiredDisplays.length} Wired)
-            </span>
-            <button
-              onClick={handleAddStageReceiver}
-              className="px-3 py-1.5 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono font-semibold transition flex items-center gap-1.5 cursor-pointer text-[var(--text-primary)] min-h-[36px]"
-              title="Add another stage receiver or display endpoint"
-            >
-              <Plus className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Add Receiver</span>
-            </button>
-          </div>
+          <button
+            onClick={handleAddStageReceiver}
+            className="px-3 py-1.5 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--border-color)] border border-[var(--border-color)] text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer text-[var(--text-primary)]"
+            data-testid="stage-add-receiver-btn"
+          >
+            <Plus className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Add Receiver</span>
+          </button>
         </div>
 
-        {/* MASTER BROADCAST WHISPER BAR */}
-        <div className="p-3.5 rounded-xl bg-[var(--bg-subcard)] border border-amber-500/30 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-inner">
-          <div className="flex items-center gap-2 text-amber-400 shrink-0">
-            <MessageSquare className="w-4 h-4" />
-            <span className="font-bold text-xs uppercase tracking-wider">Broadcast Whisper:</span>
-          </div>
-
-          <div className="flex-1 flex flex-wrap md:flex-nowrap items-center gap-2">
-            <input
-              type="text"
-              value={broadcastWhisperInput}
-              onChange={(e) => setBroadcastWhisperInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && broadcastWhisperInput.trim()) {
-                  handleBroadcastWhisper();
-                }
-              }}
-              placeholder="Send alert banner to ALL connected screens (e.g. '5 Mins Left', 'Wrap Up', 'Nursery 104')..."
-              className="flex-1 min-w-[220px] h-8 px-3 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-amber-400"
-            />
-
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => setBroadcastTone('INFO')}
-                className={`px-2 py-1 rounded text-[10px] font-bold font-mono transition ${
-                  broadcastTone === 'INFO'
-                    ? 'bg-cyan-500/30 border border-cyan-400 text-cyan-300'
-                    : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-transparent'
-                }`}
-              >
-                INFO
-              </button>
-              <button
-                type="button"
-                onClick={() => setBroadcastTone('WARN')}
-                className={`px-2 py-1 rounded text-[10px] font-bold font-mono transition ${
-                  broadcastTone === 'WARN'
-                    ? 'bg-amber-500/30 border border-amber-400 text-amber-300'
-                    : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-transparent'
-                }`}
-              >
-                WARN
-              </button>
-              <button
-                type="button"
-                onClick={() => setBroadcastTone('CRITICAL')}
-                className={`px-2 py-1 rounded text-[10px] font-bold font-mono transition ${
-                  broadcastTone === 'CRITICAL'
-                    ? 'bg-red-500/30 border border-red-400 text-red-300'
-                    : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-transparent'
-                }`}
-              >
-                ALERT
-              </button>
-            </div>
-
-            <button
-              onClick={handleBroadcastWhisper}
-              disabled={!broadcastWhisperInput.trim()}
-              className="h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-xs flex items-center gap-1.5 transition shadow-sm cursor-pointer shrink-0"
-              title="Broadcast alert to all connected screens"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Broadcast</span>
-            </button>
-
-            <button
-              onClick={handleClearAllWhispers}
-              className="h-8 px-2.5 rounded-lg bg-[var(--bg-card)] hover:bg-red-500/20 text-[var(--text-muted)] hover:text-red-400 border border-[var(--border-color)] text-xs flex items-center gap-1 transition cursor-pointer shrink-0"
-              title="Clear whispers from all screens"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Clear</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Devices Cards Grid (Both Wireless and Wired Displays) */}
         {stageLinkSlots.length > 0 || wiredDisplays.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {/* WIRELESS RECEIVERS (PHONES, TABLETS, LAPTOPS) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {stageLinkSlots.map((slot, index) => {
               const isLive = slot.connected_clients > 0;
-
               return (
                 <div
                   key={slot.id}
-                  className="p-3.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] hover:border-cyan-500/40 transition flex flex-col justify-between gap-3 text-left group shadow-sm"
+                  className="p-3.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] hover:border-cyan-500/40 transition flex flex-col justify-between gap-3 shadow-sm"
                 >
                   <div className="space-y-2.5">
-                    {/* Header Row: Title + Status Badges */}
+                    {/* Card Header */}
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-400 text-base shrink-0">
-                          {slot.name.toLowerCase().includes('phone') ? (
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-400 shrink-0">
+                          {slot.name.toLowerCase().includes('phone') || slot.name.toLowerCase().includes('mobile') ? (
                             <Smartphone className="w-4 h-4" />
-                          ) : slot.name.toLowerCase().includes('screen') || slot.name.toLowerCase().includes('monitor') ? (
+                          ) : slot.name.toLowerCase().includes('monitor') ? (
                             <Monitor className="w-4 h-4" />
                           ) : (
                             <Tablet className="w-4 h-4" />
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-bold text-xs text-[var(--text-primary)] truncate flex items-center gap-1.5">
-                            <span>{slot.name || `Stage Device ${index + 1}`}</span>
+                          <div className="font-bold text-xs text-[var(--text-primary)] truncate">
+                            {slot.name || `Stage Device ${index + 1}`}
                           </div>
-                          <div className="text-[10px] text-cyan-400 font-mono mt-0.5">
-                            Zone: {slot.stage_zone || 'Pulpit Altar'}
+                          <div className="text-[10px] text-cyan-400 font-mono truncate">
+                            {slot.stage_zone || 'Stage Center'}
                           </div>
                         </div>
                       </div>
 
-                      {/* Pill Badges */}
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        {isLive ? (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[9px] font-mono font-bold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                            LIVE ({slot.connected_clients})
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full bg-slate-500/20 text-slate-400 border border-slate-500/30 text-[9px] font-mono">
-                            STANDBY (0)
-                          </span>
-                        )}
-                        <span className="text-[9px] text-[var(--text-muted)] font-mono">
-                          ID: {slot.id}
+                      {isLive ? (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[9px] font-mono font-bold flex items-center gap-1 shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                          LIVE ({slot.connected_clients})
                         </span>
-                      </div>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-slate-500/20 text-slate-400 border border-slate-500/30 text-[9px] font-mono shrink-0">
+                          STANDBY
+                        </span>
+                      )}
                     </div>
 
-                    {/* 16:9 MINI LIVE PREVIEW THUMBNAIL */}
-                    <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-slate-950/90 border border-[var(--border-color)] flex items-center justify-center shadow-inner group/thumb">
+                    {/* 16:9 Live Preview */}
+                    <div className="relative aspect-video w-full rounded-lg overflow-hidden bg-slate-950 border border-[var(--border-color)] flex items-center justify-center">
                       {slot.preview_data_url ? (
                         <img
                           src={slot.preview_data_url}
@@ -765,165 +721,146 @@ export const StageDisplaysView: React.FC = () => {
                           loading="lazy"
                         />
                       ) : (
-                        <div className="flex flex-col items-center justify-center text-[var(--text-muted)] text-[10px] gap-1 p-2 text-center">
+                        <div className="flex flex-col items-center text-[var(--text-muted)] gap-1 p-2 text-center">
                           <Monitor className="w-6 h-6 opacity-30 text-cyan-400" />
-                          <span className="font-mono text-[9px]">
-                            {isLive ? 'Active Feed • 30 FPS' : 'Ready (Scan QR to Connect)'}
+                          <span className="font-mono text-[10px]">
+                            {isLive ? 'Streaming...' : 'Scan QR to Connect'}
                           </span>
                         </div>
                       )}
 
-                      {/* Floating Telemetry Badges */}
-                      <div className="absolute top-1.5 left-1.5 flex items-center gap-1 pointer-events-none">
-                        <span className="px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-sm text-cyan-300 border border-cyan-500/30 text-[9px] font-mono font-bold">
-                          {slot.live_fps || slot.target_fps} FPS
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-sm text-slate-300 border border-slate-600/40 text-[9px] font-mono">
-                          {slot.max_width}p
-                        </span>
+                      <div className="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1 pointer-events-none">
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded bg-black/75 text-cyan-300 text-[9px] font-mono font-bold shrink-0">
+                            {slot.live_fps || 0}/{slot.target_fps} FPS
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-black/75 text-slate-300 text-[9px] font-mono truncate">
+                            {slot.output_width && slot.output_height
+                              ? `${slot.output_width}×${slot.output_height}`
+                              : formatResTier(slot.max_width)}
+                          </span>
+                        </div>
+                        {slot.glass_latency_ms && slot.glass_latency_ms > 0 ? (
+                          <span className="px-1.5 py-0.5 rounded bg-black/75 text-emerald-300 text-[9px] font-mono font-bold shrink-0">
+                            {slot.glass_latency_ms}ms G2G
+                          </span>
+                        ) : typeof slot.capture_ms === 'number' && slot.capture_ms > 0 ? (
+                          <span className="px-1.5 py-0.5 rounded bg-black/75 text-emerald-300 text-[9px] font-mono shrink-0">
+                            {slot.capture_ms + (slot.encode_ms || 0)}ms host
+                          </span>
+                        ) : null}
                       </div>
 
-                      <div className="absolute bottom-1.5 right-1.5 pointer-events-none">
-                        <span className="px-1.5 py-0.5 rounded bg-black/75 backdrop-blur-sm text-slate-200 text-[9px] font-mono truncate max-w-[140px] inline-block">
-                          {slot.primary_source_label || 'Laptop Desktop'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Inline Feed Source Switcher */}
-                    <div className="space-y-1">
-                      <div className="text-[10px] text-[var(--text-muted)] font-mono flex items-center justify-between">
-                        <span>Source: <strong className="text-[var(--text-primary)]">{slot.primary_source_label || 'Desktop'}</strong></span>
-                        <span className="uppercase text-[9px] text-cyan-400 font-bold">{slot.source_mode}</span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-1 text-[10px] font-mono">
-                        <button
-                          onClick={() => handleStreamDesktop(slot.id)}
-                          className={`px-2 py-1 rounded-md border flex items-center justify-center gap-1 transition ${
-                            slot.source_mode === 'DISPLAY' && slot.primary_source_id === 'D:display-1'
-                              ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300 font-bold'
-                              : 'bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1 pointer-events-none">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
+                            slot.active_transport === 'WEBRTC_H264'
+                              ? 'bg-emerald-950/90 text-emerald-300 border border-emerald-500/40'
+                              : 'bg-black/75 text-cyan-200'
                           }`}
-                          title="Stream laptop screen to this receiver"
                         >
-                          <Laptop className="w-3 h-3 text-emerald-400" />
-                          <span className="truncate">Laptop Screen</span>
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setPickerTargetSlotId(slot.id);
-                            setPickerModalOpen(true);
-                          }}
-                          className={`px-2 py-1 rounded-md border flex items-center justify-center gap-1 transition ${
-                            slot.source_mode === 'WINDOW'
-                              ? 'bg-purple-500/20 border-purple-500/60 text-purple-300 font-bold'
-                              : 'bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                          }`}
-                          title="Cast application or presenter window to this device"
-                        >
-                          <AppWindow className="w-3 h-3 text-purple-400" />
-                          <span className="truncate">Cast App</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* TARGETED WHISPER FOR THIS SCREEN */}
-                    <div className="p-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] space-y-1.5">
-                      <div className="flex items-center justify-between text-[10px]">
-                        <span className="flex items-center gap-1 font-bold text-amber-400">
-                          <MessageSquare className="w-3 h-3" />
-                          <span>Private Cue:</span>
+                          {slot.active_transport === 'WEBRTC_H264'
+                            ? '⚡ WebRTC H.264'
+                            : slot.active_transport === 'WS_CANVAS'
+                            ? 'Canvas WS'
+                            : slot.transport_mode === 'CANVAS_WS'
+                            ? 'Canvas WS'
+                            : 'WebRTC Auto'}
                         </span>
-                        {slot.active_whisper && (
-                          <button
-                            onClick={() => clearStageLinkWhisper(slot.id)}
-                            className="text-[9px] text-red-400 hover:underline flex items-center gap-0.5"
-                          >
-                            <X className="w-2.5 h-2.5" /> Clear
-                          </button>
+                        {slot.capture_engine && slot.capture_engine !== 'STANDBY' && (
+                          <span className="px-1.5 py-0.5 rounded bg-black/75 text-slate-300 text-[9px] font-mono">
+                            {slot.capture_engine === 'DXGI_GPU' ? 'DXGI GPU' : slot.capture_engine === 'DWM_WINDOW' ? 'DWM Win' : 'DWM GDI'}
+                          </span>
                         )}
                       </div>
-
-                      {slot.active_whisper ? (
-                        <div className="px-2 py-1 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] text-amber-300 flex items-center justify-between">
-                          <span className="truncate font-sans font-medium">"{slot.active_whisper.message}"</span>
-                          <span className="text-[8px] uppercase tracking-wider text-amber-400 font-bold shrink-0 ml-1">
-                            {slot.active_whisper.tone}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="text"
-                            placeholder={`Whisper to ${slot.name}...`}
-                            value={slotWhisperDrafts[slot.id] || ''}
-                            onChange={(e) =>
-                              setSlotWhisperDrafts((prev) => ({ ...prev, [slot.id]: e.target.value }))
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSendTargetedWhisper(slot.id);
-                            }}
-                            className="flex-1 h-6 px-2 rounded bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[10px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-amber-400 font-sans"
-                          />
-                          <button
-                            onClick={() => handleSendTargetedWhisper(slot.id)}
-                            disabled={!slotWhisperDrafts[slot.id]?.trim()}
-                            className="h-6 px-2 rounded bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-bold text-[10px] flex items-center gap-1 transition cursor-pointer shrink-0"
-                            title="Send targeted whisper to this device"
-                          >
-                            <Send className="w-2.5 h-2.5" />
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Quick preset chips */}
-                      <div className="flex items-center gap-1 pt-0.5">
-                        {['Wrap Up', '1 Min', 'Mic Check'].map((preset) => (
-                          <button
-                            key={preset}
-                            onClick={() => handleSendTargetedWhisper(slot.id, preset)}
-                            className="px-1.5 py-0.5 rounded bg-[var(--bg-subcard)] hover:bg-[var(--bg-primary)] border border-[var(--border-color)] text-[9px] text-[var(--text-muted)] hover:text-amber-300 transition"
-                          >
-                            {preset}
-                          </button>
-                        ))}
-                      </div>
                     </div>
+
+                    {/* Minimized / Missing Quick Recovery */}
+                    {slot.source_minimized && (
+                      <button
+                        onClick={() => handleRestoreMinimizedSource(slot.primary_source_id)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Minimized — Restore Behind FOH</span>
+                      </button>
+                    )}
+
+                    {/* Source Quick Switch */}
+                    <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
+                      <button
+                        onClick={() => handleStreamDesktop(slot.id)}
+                        className={`px-2 py-1.5 rounded-lg border flex items-center justify-center gap-1 transition cursor-pointer ${
+                          slot.source_mode === 'DISPLAY'
+                            ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 font-bold'
+                            : 'bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        <Laptop className="w-3 h-3" />
+                        <span>Desktop</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setPickerTargetSlotId(slot.id);
+                          setPickerModalOpen(true);
+                        }}
+                        className={`px-2 py-1.5 rounded-lg border flex items-center justify-center gap-1 transition cursor-pointer ${
+                          slot.source_mode === 'WINDOW'
+                            ? 'bg-purple-500/15 border-purple-500/50 text-purple-300 font-bold'
+                            : 'bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        <AppWindow className="w-3 h-3" />
+                        <span>Cast App</span>
+                      </button>
+                    </div>
+
+                    {/* Active Whisper Chip (Only shown when a cue is active on this screen) */}
+                    {slot.active_whisper && (
+                      <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-[10px] text-amber-200 flex items-center justify-between gap-2 font-mono">
+                        <span className="truncate">💬 "{slot.active_whisper.message}"</span>
+                        <button
+                          onClick={() => clearStageLinkWhisper(slot.id)}
+                          className="text-red-300 hover:text-red-200 font-bold cursor-pointer shrink-0"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Actions Toolbar */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border-color)]">
+                  {/* Compact Action Footer */}
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-[var(--border-color)]">
                     <button
                       onClick={() => handleOpenDrawer(slot)}
-                      className="px-2 py-1 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold transition flex items-center gap-1 cursor-pointer min-h-[28px]"
-                      title="Edit device configuration"
+                      data-testid={`stage-configure-btn-${slot.id}`}
+                      className="px-2.5 py-1 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer"
                     >
                       <Sliders className="w-3 h-3" />
-                      <span>Edit</span>
+                      <span>Configure</span>
                     </button>
 
                     <button
                       onClick={() => flashStageLinkSlot(slot.id)}
-                      className="p-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs transition cursor-pointer min-h-[28px] min-w-[28px] flex items-center justify-center"
-                      title="Flash screen attention on this receiver"
+                      className="p-1.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 cursor-pointer"
+                      title="Flash screen attention"
                     >
                       <Zap className="w-3 h-3" />
                     </button>
 
                     <button
                       onClick={() => openQrForStageSlot(slot.id)}
-                      className="p-1 rounded-md bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs transition cursor-pointer min-h-[28px] min-w-[28px] flex items-center justify-center"
-                      title="Show pairing QR code for this specific device"
+                      className="p-1.5 rounded-md bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                      title="Pairing QR"
                     >
                       <QrCode className="w-3 h-3" />
                     </button>
 
                     <button
                       onClick={() => handleCopySlotLink(slot.id)}
-                      className="p-1 rounded-md bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs transition cursor-pointer min-h-[28px] min-w-[28px] flex items-center justify-center"
-                      title="Copy browser stage link"
+                      className="p-1.5 rounded-md bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                      title="Copy receiver link"
                     >
                       {copiedLinkSlotId === slot.id ? (
                         <Check className="w-3 h-3 text-emerald-400" />
@@ -934,8 +871,8 @@ export const StageDisplaysView: React.FC = () => {
 
                     <button
                       onClick={() => deleteStageLinkSlot(slot.id)}
-                      className="p-1 rounded-md bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 text-xs transition cursor-pointer ml-auto min-h-[28px] min-w-[28px] flex items-center justify-center"
-                      title="Remove device"
+                      className="p-1.5 rounded-md bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 cursor-pointer ml-auto"
+                      title="Remove receiver"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -944,57 +881,44 @@ export const StageDisplaysView: React.FC = () => {
               );
             })}
 
-            {/* WIRED EXTERNAL DISPLAYS (HDMI, DP, USB-C) */}
+            {/* Wired External Displays */}
             {wiredDisplays.map((disp) => (
               <div
                 key={disp.id}
-                className="p-4 rounded-xl bg-[var(--bg-subcard)] border border-blue-500/30 hover:border-blue-500/60 transition flex flex-col justify-between gap-3 text-left group"
+                className="p-3.5 rounded-xl bg-[var(--bg-subcard)] border border-blue-500/30 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="p-2 rounded-lg bg-blue-500/15 text-blue-400 text-base shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="p-2 rounded-lg bg-blue-500/15 text-blue-400 shrink-0">
                         <Monitor className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-[var(--text-primary)] truncate flex items-center gap-1.5">
-                          <span>Display {disp.osIndex}: {disp.customAlias || disp.name}</span>
+                        <div className="font-bold text-xs text-[var(--text-primary)] truncate">
+                          Display {disp.osIndex}: {disp.customAlias || disp.name}
                         </div>
-                        <div className="text-[10px] text-blue-400 font-mono mt-0.5">
-                          Port: {disp.portType || 'HDMI / DP'} • Physical Monitor
+                        <div className="text-[10px] text-blue-400 font-mono">
+                          {disp.activeResolution.width}×{disp.activeResolution.height} @ {disp.refreshRateHz}Hz
                         </div>
                       </div>
                     </div>
-
                     <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/40 text-[9px] font-mono font-bold shrink-0">
-                      WIRED ({disp.portType || 'HDMI'})
+                      WIRED
                     </span>
-                  </div>
-
-                  <div className="p-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs space-y-1">
-                    <div className="text-[11px] font-medium text-[var(--text-primary)] truncate">
-                      Resolution: {disp.activeResolution.width}×{disp.activeResolution.height} @ {disp.refreshRateHz}Hz
-                    </div>
-                    <div className="text-[10px] text-[var(--text-muted)] font-mono">
-                      Physical external display connected directly to graphics hardware
-                    </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border-color)]">
+                <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-color)]">
                   <button
-                    onClick={handleTeleportToDisplay2}
-                    className="px-2.5 py-1.5 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-300 text-[11px] font-mono font-bold transition flex items-center gap-1 cursor-pointer min-h-[34px]"
-                    title="Snap active window borderless fullscreen to this wired screen"
+                    onClick={() => handleTeleportToDisplay(disp)}
+                    className="px-2.5 py-1 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-300 text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <Maximize2 className="w-3 h-3" />
                     <span>Snap Window</span>
                   </button>
-
                   <button
-                    onClick={handleOpenDisplaySettings}
-                    className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] text-[11px] font-mono transition flex items-center gap-1 cursor-pointer ml-auto min-h-[34px]"
-                    title="Open OS Display Settings"
+                    onClick={() => openOsDisplaySettings().catch(() => {})}
+                    className="px-2.5 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] text-[10px] font-mono flex items-center gap-1 cursor-pointer ml-auto"
                   >
                     <ExternalLink className="w-3 h-3" />
                     <span>OS Settings</span>
@@ -1004,219 +928,91 @@ export const StageDisplaysView: React.FC = () => {
             ))}
           </div>
         ) : (
-          <div className="p-8 text-center border border-dashed border-[var(--border-color)] rounded-xl space-y-2">
+          <div className="p-8 text-center border border-dashed border-[var(--border-color)] rounded-xl space-y-2.5">
             <Smartphone className="w-8 h-8 mx-auto text-[var(--text-muted)] opacity-40" />
             <div className="text-xs font-bold text-[var(--text-primary)]">
-              No stage receivers or external monitors currently connected
+              No wireless stage receivers connected yet
             </div>
             <p className="text-[11px] text-[var(--text-muted)] max-w-md mx-auto">
-              Scan the QR code with any tablet or phone camera, or plug in a wired HDMI/DP monitor to configure a new stage endpoint.
+              Scan the QR code with any tablet, phone, or browser on the same Wi-Fi to turn it into a zero-install live confidence monitor.
             </p>
-            <div className="flex items-center justify-center gap-2 pt-2">
+            <div className="flex items-center justify-center gap-2 pt-1">
               <button
                 onClick={handleAddStageReceiver}
-                className="px-3.5 py-1.5 rounded-lg bg-cyan-500 text-slate-950 text-xs font-bold font-mono transition inline-flex items-center gap-1.5 cursor-pointer min-h-[36px]"
+                className="px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold font-mono transition inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Primary Receiver</span>
               </button>
               <button
-                onClick={() => openQrForStageSlot(null)}
-                className="px-3.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold font-mono transition inline-flex items-center gap-1.5 cursor-pointer min-h-[36px]"
+                onClick={() => openQrForStageSlot('AUTO_STAGE')}
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold font-mono transition inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span>Show Universal QR Code</span>
+                <span>Show Pairing QR</span>
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* STAGE WHISPER (SILENT HEADS-UP MESSENGER) */}
-      <div className="p-5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Radio className="w-4 h-4 text-amber-400" />
-            <div>
-              <h2 className="font-bold font-mono text-sm sm:text-base text-[var(--text-primary)]">
-                Stage Whisper (Silent Speaker Heads-Up)
-              </h2>
-              <div className="text-[11px] text-[var(--text-muted)]">
-                Broadcast private notifications directly to the pulpit tablet without audio interruption
-              </div>
-            </div>
-          </div>
-
-          {primarySlot?.active_whisper && (
-            <button
-              onClick={handleClearWhisper}
-              className="px-2.5 py-1 rounded-md bg-red-500/15 text-red-300 border border-red-500/30 text-xs font-mono flex items-center gap-1 cursor-pointer min-h-[32px]"
-            >
-              <Trash2 className="w-3 h-3" />
-              <span>Clear Active Whisper</span>
-            </button>
-          )}
-        </div>
-
-        {primarySlot?.active_whisper && (
-          <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs font-mono text-amber-300 flex items-center justify-between">
-            <div>
-              <span className="font-bold">Active On Stage:</span> "{primarySlot.active_whisper.message}"
-            </div>
-            <span className="text-[10px] opacity-70">Showing on tablet</span>
-          </div>
-        )}
-
-        {/* Recipient Selector + Input Form */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          {/* Recipient Dropdown */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] font-mono">To:</span>
-            <select
-              value={whisperRecipientId}
-              onChange={(e) => setWhisperRecipientId(e.target.value)}
-              className="p-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono font-bold text-[var(--text-primary)] focus:outline-none min-h-[38px] max-w-[210px]"
-            >
-              <option value="ALL">📢 All Screens (Broadcast)</option>
-              {stageLinkSlots.map((s) => (
-                <option key={s.id} value={s.id}>
-                  📺 {s.name} ({s.id})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <input
-            type="text"
-            placeholder={
-              whisperRecipientId === 'ALL'
-                ? "Type broadcast alert to ALL screens (e.g., 'Service ending in 5 mins')..."
-                : `Type targeted message to this screen...`
-            }
-            value={whisperInput}
-            onChange={(e) => setWhisperInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSendWhisper()}
-            className="flex-1 p-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-amber-400 placeholder-[var(--text-muted)] min-h-[38px]"
-          />
-
-          <select
-            value={whisperTone}
-            onChange={(e) => setWhisperTone(e.target.value as any)}
-            className="p-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] focus:outline-none min-h-[38px] shrink-0"
-          >
-            <option value="INFO">Info (Cyan)</option>
-            <option value="WARN">Warning (Amber)</option>
-            <option value="CRITICAL">Alert (Red)</option>
-          </select>
-
-          <select
-            value={whisperDuration}
-            onChange={(e) => setWhisperDuration(Number(e.target.value))}
-            className="p-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] focus:outline-none min-h-[38px] shrink-0"
-          >
-            <option value={10}>10s</option>
-            <option value={20}>20s</option>
-            <option value={30}>30s</option>
-            <option value={0}>Persistent</option>
-          </select>
-
-          <button
-            onClick={handleSendWhisper}
-            disabled={!whisperInput.trim()}
-            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 font-bold font-mono text-xs transition flex items-center justify-center gap-1.5 shadow-md cursor-pointer shrink-0 min-h-[38px]"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>{whisperRecipientId === 'ALL' ? 'Broadcast' : 'Send'}</span>
-          </button>
-        </div>
-
-        {/* Quick Presets */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-          <span className="text-[10px] text-[var(--text-muted)] font-mono">Quick Presets:</span>
-          {[
-            'Pastor: 2 minutes left',
-            'Wrap up for prayer',
-            'Guest speaker has arrived',
-            'Mic volume is low - speak closer',
-          ].map((preset) => (
-            <button
-              key={preset}
-              onClick={() => setWhisperInput(preset)}
-              className="px-2.5 py-1 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--bg-card)] border border-[var(--border-color)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer min-h-[32px]"
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* MULTI-VARIETY DEVICE CONFIGURATION DRAWER / MODAL */}
+      {/* Device Configuration Modal Drawer */}
       {editingSlotForDrawer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto animate-fadeIn">
-          <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto">
-            {/* Drawer Header */}
-            <div className="p-4 sm:p-5 border-b border-[var(--border-color)] flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="p-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 shrink-0">
-                  <Sliders className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-bold font-mono text-[var(--text-primary)] truncate">
-                    Configure Stage Device: {editingSlotForDrawer.name}
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)] truncate">
-                    Slot ID: <span className="font-mono text-cyan-400">{editingSlotForDrawer.id}</span> • Adjust identity, mode, resolution, and stage zones
-                  </p>
-                </div>
+        <div
+          onClick={() => setEditingSlotForDrawer(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl w-full max-w-lg max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
+          >
+            <div className="p-4 border-b border-[var(--border-color)] flex items-center justify-between gap-3 shrink-0 bg-[var(--bg-header)]">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-sm font-bold font-mono text-[var(--text-primary)] truncate">
+                  Configure Receiver: {editingSlotForDrawer.name}
+                </h3>
+                <p className="text-[11px] text-[var(--text-muted)] font-mono truncate">
+                  Slot ID: {editingSlotForDrawer.id}
+                </p>
               </div>
-
               <button
                 onClick={() => setEditingSlotForDrawer(null)}
-                className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subcard)] transition cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center shrink-0"
+                aria-label="Close configure drawer"
+                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subcard)] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Drawer Body - Scrollable */}
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-5 text-left flex-1">
-              {/* Section 1: Device Identification */}
-              <div className="space-y-3">
-                <label className="block text-xs font-mono font-bold text-[var(--text-primary)]">
-                  Device Name & Label
-                </label>
+            <div className="p-4 sm:p-5 overflow-y-auto min-h-0 space-y-4 font-mono text-xs flex-1">
+              <div className="space-y-1.5">
+                <label className="block font-bold text-[var(--text-primary)]">Device Name</label>
                 <input
                   type="text"
                   value={drawerName}
                   onChange={(e) => setDrawerName(e.target.value)}
-                  placeholder="e.g., Pulpit Altar Tablet, Choir Monitor"
-                  className="w-full p-2.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-cyan-400 min-h-[42px]"
+                  className="w-full p-2.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
                 />
               </div>
 
-              {/* Stage Zone / Location */}
-              <div className="space-y-2">
-                <label className="block text-xs font-mono font-bold text-[var(--text-primary)]">
-                  Stage Zone / Location
-                </label>
+              <div className="space-y-1.5">
+                <label className="block font-bold text-[var(--text-primary)]">Stage Zone</label>
                 <input
                   type="text"
                   value={drawerZone}
                   onChange={(e) => setDrawerZone(e.target.value)}
-                  placeholder="e.g., Pulpit Altar, Downstage Wedge, Choir Loft"
-                  className="w-full p-2.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-cyan-400 min-h-[42px]"
+                  className="w-full p-2.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
                 />
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[10px] text-[var(--text-muted)] font-mono">Presets:</span>
-                  {LOCATION_PRESETS.map((loc) => (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {ZONE_PRESETS.map((loc) => (
                     <button
                       key={loc}
                       type="button"
                       onClick={() => setDrawerZone(loc)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[10px] border cursor-pointer transition ${
                         drawerZone === loc
-                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                          : 'bg-[var(--bg-subcard)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-color)]'
+                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                          : 'bg-[var(--bg-subcard)] text-[var(--text-muted)] border-[var(--border-color)]'
                       }`}
                     >
                       {loc}
@@ -1225,159 +1021,117 @@ export const StageDisplaysView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Section 2: Operating Mode Switcher (The 4 Varieties) */}
-              <div className="space-y-2.5 pt-2 border-t border-[var(--border-color)]">
-                <label className="block text-xs font-mono font-bold text-[var(--text-primary)]">
-                  Stage Receiver Operating Mode
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-color)]">
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-[var(--text-primary)]">Target Framerate</label>
+                  <select
+                    value={drawerFps}
+                    onChange={(e) => setDrawerFps(Number(e.target.value))}
+                    className="w-full p-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs text-[var(--text-primary)]"
+                  >
+                    <option value={15}>15 FPS (Slides / Timers)</option>
+                    <option value={30}>30 FPS (Balanced Low-Latency)</option>
+                    <option value={60}>60 FPS (Ultra-Smooth Motion)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-[var(--text-primary)]">Stream Resolution &amp; Sharpness</label>
+                  <select
+                    value={drawerMaxWidth}
+                    onChange={(e) => setDrawerMaxWidth(Number(e.target.value))}
+                    className="w-full p-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs text-[var(--text-primary)]"
+                  >
+                    <option value={960}>540p • Q66 (Lowest Bandwidth)</option>
+                    <option value={1280}>720p HD • Q78 (Fastest Latency)</option>
+                    <option value={1920}>1080p Full HD • Q88 (Sharpest Text)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 pt-2 border-t border-[var(--border-color)]">
+                <label className="block font-bold text-[var(--text-primary)]">
+                  Streaming Transport Engine (Millisecond Mode)
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Mode 1: Window */}
-                  <div
-                    onClick={() => setDrawerMode('WINDOW')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition flex flex-col justify-between gap-2 ${
-                      drawerMode === 'WINDOW'
-                        ? 'bg-cyan-500/10 border-cyan-400 text-[var(--text-primary)]'
-                        : 'bg-[var(--bg-subcard)] border-[var(--border-color)] text-[var(--text-muted)] hover:border-cyan-500/40'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <AppWindow className="w-4 h-4 text-cyan-400 shrink-0" />
-                      <span className="font-bold text-xs text-[var(--text-primary)]">Application Window</span>
-                    </div>
-                    <p className="text-[11px] leading-relaxed">
-                      Zero-move streaming of a specific application window, media feed, or timer directly to the screen.
-                    </p>
-                  </div>
-
-                  {/* Mode 2: Entire Screen Mirror */}
-                  <div
-                    onClick={() => setDrawerMode('DISPLAY')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition flex flex-col justify-between gap-2 ${
-                      drawerMode === 'DISPLAY'
-                        ? 'bg-blue-500/10 border-blue-400 text-[var(--text-primary)]'
-                        : 'bg-[var(--bg-subcard)] border-[var(--border-color)] text-[var(--text-muted)] hover:border-blue-500/40'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Monitor className="w-4 h-4 text-blue-400 shrink-0" />
-                      <span className="font-bold text-xs text-[var(--text-primary)]">Entire Screen Mirror</span>
-                    </div>
-                    <p className="text-[11px] leading-relaxed">
-                      Mirrors primary display or secondary monitor full-screen directly to this receiver.
-                    </p>
-                  </div>
-                </div>
+                <select
+                  value={drawerTransportMode}
+                  onChange={(e) => setDrawerTransportMode(e.target.value as 'AUTO' | 'WEBRTC' | 'CANVAS_WS')}
+                  data-testid="configure-transport-select"
+                  className="w-full p-2.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs text-[var(--text-primary)]"
+                >
+                  <option value="AUTO">⚡ Ultra-Low-Latency WebRTC H.264 (Auto-Fallback to Canvas)</option>
+                  <option value="WEBRTC">WebRTC H.264 UDP Priority (Lowest Millisecond Latency)</option>
+                  <option value="CANVAS_WS">Universal Direct Canvas (WebSocket Compatibility)</option>
+                </select>
+                <p className="text-[10px] text-[var(--text-muted)] leading-relaxed">
+                  Uses DXGI GPU capture + zero-jitter-buffer WebRTC H.264 over UDP for sub-30ms glass-to-glass latency, with instant fallback to Direct Canvas if a venue Wi-Fi blocks UDP.
+                </p>
               </div>
 
-              {/* Section 3: Performance & Framerate Tuning */}
-              <div className="space-y-3 pt-2 border-t border-[var(--border-color)]">
-                <label className="block text-xs font-mono font-bold text-[var(--text-primary)]">
-                  Performance & Quality Tuning
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Live Applied Telemetry Proof */}
+              {liveEditingSlot && (
+                <div className="p-3 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                   <div>
-                    <span className="block text-[11px] text-[var(--text-muted)] font-mono mb-1">Target Framerate</span>
-                    <div className="flex items-center gap-1.5">
-                      {[
-                        { fps: 20, label: '20 FPS (Eco)' },
-                        { fps: 30, label: '30 FPS (Church Standard)' },
-                        { fps: 60, label: '60 FPS (Ultra Fluid)' },
-                      ].map((f) => (
-                        <button
-                          key={f.fps}
-                          type="button"
-                          onClick={() => setDrawerFps(f.fps)}
-                          className={`flex-1 p-2 rounded-lg text-xs font-mono transition cursor-pointer min-h-[38px] ${
-                            drawerFps === f.fps
-                              ? 'bg-cyan-500 text-slate-950 font-bold'
-                              : 'bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
+                    <div className="text-[9px] uppercase text-[var(--text-muted)]">Measured FPS</div>
+                    <div className="text-xs font-bold text-cyan-400">
+                      {liveEditingSlot.rx_fps || liveEditingSlot.live_fps || 0} / {liveEditingSlot.target_fps}
                     </div>
                   </div>
-
                   <div>
-                    <span className="block text-[11px] text-[var(--text-muted)] font-mono mb-1">Stream Resolution</span>
-                    <div className="flex items-center gap-1.5">
-                      {[
-                        { width: 1280, label: '720p HD' },
-                        { width: 1920, label: '1080p FHD' },
-                        { width: 2560, label: '1440p 2K' },
-                      ].map((r) => (
-                        <button
-                          key={r.width}
-                          type="button"
-                          onClick={() => setDrawerMaxWidth(r.width)}
-                          className={`flex-1 p-2 rounded-lg text-xs font-mono transition cursor-pointer min-h-[38px] ${
-                            drawerMaxWidth === r.width
-                              ? 'bg-cyan-500 text-slate-950 font-bold'
-                              : 'bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {r.label}
-                        </button>
-                      ))}
+                    <div className="text-[9px] uppercase text-[var(--text-muted)]">Actual Output</div>
+                    <div className="text-xs font-bold text-[var(--text-primary)]">
+                      {liveEditingSlot.output_width && liveEditingSlot.output_height
+                        ? `${liveEditingSlot.output_width}×${liveEditingSlot.output_height}`
+                        : `${liveEditingSlot.max_width}w`}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase text-[var(--text-muted)]">Host Pipeline</div>
+                    <div className="text-xs font-bold text-emerald-400">
+                      {(liveEditingSlot.capture_ms || 0) + (liveEditingSlot.encode_ms || 0)}ms •{' '}
+                      {liveEditingSlot.capture_engine === 'DXGI_GPU'
+                        ? 'DXGI'
+                        : liveEditingSlot.capture_engine === 'DWM_WINDOW'
+                        ? 'DWM'
+                        : liveEditingSlot.capture_engine === 'DWM_GDI'
+                        ? 'GDI'
+                        : 'Idle'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase text-[var(--text-muted)]">Glass-to-Glass</div>
+                    <div className="text-xs font-bold text-purple-300">
+                      {liveEditingSlot.glass_latency_ms && liveEditingSlot.glass_latency_ms > 0
+                        ? `${liveEditingSlot.glass_latency_ms}ms`
+                        : `${liveEditingSlot.last_frame_kb || 0}KB/f`}
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Section 4: Live Controls & Direct Link */}
-              <div className="p-3.5 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] space-y-2.5">
-                <span className="block text-xs font-mono font-bold text-[var(--text-primary)]">
-                  Direct Receiver URL & Connection
-                </span>
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 p-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-xs font-mono text-cyan-300 truncate">
-                    http://{preferredInterface?.ip || 'localhost'}:8765/{editingSlotForDrawer.id}
-                  </div>
-                  <button
-                    onClick={() => handleCopySlotLink(editingSlotForDrawer.id)}
-                    className="px-3 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[38px]"
-                  >
-                    {copiedLinkSlotId === editingSlotForDrawer.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedLinkSlotId === editingSlotForDrawer.id ? 'Copied' : 'Copy'}</span>
-                  </button>
-                  <button
-                    onClick={() => openQrForStageSlot(editingSlotForDrawer.id)}
-                    className="p-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs transition cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center"
-                    title="Show device pairing QR code"
-                  >
-                    <QrCode className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
 
-            {/* Drawer Footer Actions */}
-            <div className="p-4 sm:p-5 border-t border-[var(--border-color)] bg-[var(--bg-subcard)] flex flex-wrap items-center justify-between gap-3 sticky bottom-0 shrink-0">
+            <div className="p-4 border-t border-[var(--border-color)] bg-[var(--bg-header)] flex items-center justify-between gap-2 shrink-0">
               <button
-                type="button"
                 onClick={handleDeleteFromDrawer}
-                className="px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer min-h-[42px] shrink-0"
+                className="px-3 py-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 text-xs font-mono font-bold cursor-pointer flex items-center gap-1.5"
               >
-                <Trash2 className="w-4 h-4" />
-                <span>Delete & Disconnect Device</span>
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove</span>
               </button>
 
-              <div className="flex items-center gap-2 ml-auto shrink-0">
+              <div className="flex items-center gap-2">
                 <button
-                  type="button"
                   onClick={() => setEditingSlotForDrawer(null)}
-                  className="px-4 py-2 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-mono transition cursor-pointer min-h-[42px] shrink-0"
+                  className="px-3.5 py-2 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
-                  type="button"
                   onClick={handleSaveDrawer}
-                  className="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold font-mono transition flex items-center gap-1.5 shadow-md cursor-pointer min-h-[42px] shrink-0"
+                  className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs font-mono cursor-pointer flex items-center gap-1.5"
                 >
-                  <Check className="w-4 h-4" />
-                  <span>Save & Apply Changes</span>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Save Changes</span>
                 </button>
               </div>
             </div>
@@ -1385,11 +1139,11 @@ export const StageDisplaysView: React.FC = () => {
         </div>
       )}
 
-      {/* Google Meet Style Picker Modal */}
+      {/* Source Window Picker Modal */}
       <AppWindowPickerModal
         isOpen={pickerModalOpen}
         onClose={() => setPickerModalOpen(false)}
-        targetSlotId={pickerTargetSlotId || primarySlot?.id}
+        targetSlotId={pickerTargetSlotId}
       />
     </div>
   );

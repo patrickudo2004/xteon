@@ -5,11 +5,18 @@ pub mod server;
 
 use audio::wasapi_meter::get_system_master_audio_peak;
 use bandwidth::calculator::{calculate_signal_bandwidth, BandwidthResult};
+use base64::prelude::*;
+use display::dxgi_capture::{encode_bgra_to_jpeg, DxgiMonitorCapturer, RawCaptureOutcome};
 use display::types::NativeDisplayInfo;
+#[cfg(windows)]
+use display::windows_capture::enumerate_real_windows_displays;
 use display::windows_capture::{
-    capture_all_displays_batch, capture_screen_thumbnail, enumerate_real_windows_displays,
+    capture_all_displays_batch, capture_screen_gdi_raw_bgra, capture_screen_thumbnail,
     CaptureDisplayTarget, CapturedFrameResult,
 };
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex};
+use std::time::Instant;
 use server::companion::{get_companion_status, start_companion_server_with_handle, CompanionServerStatus};
 use server::network::{list_network_interfaces, NetworkAdapterInfo};
 use server::stagelink::{
@@ -128,7 +135,7 @@ fn get_connected_displays(app: tauri::AppHandle) -> Vec<NativeDisplayInfo> {
             os_index: next_idx,
             name: "Xteon Virtual Extended Display".to_string(),
             custom_alias: "Wireless Stage Extended Monitor (Display 2)".to_string(),
-            stage_zone: "Wireless Stage / Pulpit".to_string(),
+            stage_zone: "Wireless Stage / Remote".to_string(),
             port_type: "VIRTUAL_STAGE_LINK".to_string(),
             vendor: "Xteon Software".to_string(),
             model: "Virtual Extended Display".to_string(),
@@ -154,6 +161,188 @@ fn get_connected_displays(app: tauri::AppHandle) -> Vec<NativeDisplayInfo> {
 #[tauri::command]
 fn get_system_audio_level() -> f32 {
     get_system_master_audio_peak()
+}
+
+static INSPECTOR_DXGI_CAPTURER: LazyLock<Mutex<DxgiMonitorCapturer>> =
+    LazyLock::new(|| Mutex::new(DxgiMonitorCapturer::new()));
+static INSPECTOR_PREVIEW_GEN: AtomicU64 = AtomicU64::new(0);
+
+fn lock_inspector_dxgi() -> std::sync::MutexGuard<'static, DxgiMonitorCapturer> {
+    INSPECTOR_DXGI_CAPTURER.lock().unwrap_or_else(|e| {
+        let mut g = e.into_inner();
+        g.reset();
+        g
+    })
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct LiveDisplayPreviewFrame {
+    pub status: String, // "FRAME" | "UNCHANGED" | "UNAVAILABLE"
+    pub image_url: Option<String>,
+    pub checksum: Option<String>,
+    pub capture_engine: String, // "DXGI_GPU" | "DWM_GDI" | "FALLBACK"
+    pub capture_ms: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[tauri::command]
+async fn capture_display_live_preview(
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    max_width: Option<u32>,
+    show_cursor: bool,
+    last_checksum: Option<String>,
+) -> LiveDisplayPreviewFrame {
+    let start_gen = INSPECTOR_PREVIEW_GEN.load(Ordering::SeqCst);
+    tokio::task::spawn_blocking(move || {
+        // Abort before touching GPU if release_display_live_preview arrived while queued
+        if INSPECTOR_PREVIEW_GEN.load(Ordering::SeqCst) != start_gen {
+            return LiveDisplayPreviewFrame {
+                status: "UNAVAILABLE".to_string(),
+                image_url: None,
+                checksum: None,
+                capture_engine: "FALLBACK".to_string(),
+                capture_ms: 0,
+                width: 0,
+                height: 0,
+            };
+        }
+
+        let target_w = max_width.unwrap_or(960).clamp(320, 1280);
+        let prev_hash = last_checksum.as_deref().and_then(|s| s.parse::<u64>().ok());
+        let cap_start = Instant::now();
+
+        // Fast GPU Desktop Duplication path (1-3ms) when cursor overlay isn't explicitly requested
+        let outcome = if !show_cursor {
+            let gpu_res = {
+                let mut cap = lock_inspector_dxgi();
+                if INSPECTOR_PREVIEW_GEN.load(Ordering::SeqCst) != start_gen {
+                    cap.reset();
+                    return LiveDisplayPreviewFrame {
+                        status: "UNAVAILABLE".to_string(),
+                        image_url: None,
+                        checksum: None,
+                        capture_engine: "FALLBACK".to_string(),
+                        capture_ms: 0,
+                        width: 0,
+                        height: 0,
+                    };
+                }
+                let res = cap.capture_display(x, y, width, height, target_w, prev_hash);
+                // Re-check generation after capture so a concurrent release never leaves a leaked DXGI session
+                if INSPECTOR_PREVIEW_GEN.load(Ordering::SeqCst) != start_gen {
+                    cap.reset();
+                    return LiveDisplayPreviewFrame {
+                        status: "UNAVAILABLE".to_string(),
+                        image_url: None,
+                        checksum: None,
+                        capture_engine: "FALLBACK".to_string(),
+                        capture_ms: 0,
+                        width: 0,
+                        height: 0,
+                    };
+                }
+                res
+            };
+
+            match gpu_res {
+                Some(o) => o,
+                None => capture_screen_gdi_raw_bgra(x, y, width, height, target_w, false, prev_hash),
+            }
+        } else {
+            // Release idle DXGI handle while DWM/GDI captures hardware cursor overlay
+            lock_inspector_dxgi().reset();
+            capture_screen_gdi_raw_bgra(x, y, width, height, target_w, true, prev_hash)
+        };
+
+        match outcome {
+            RawCaptureOutcome::Frame(raw) => {
+                let jpeg_bytes = encode_bgra_to_jpeg(&raw.bgra, raw.width, raw.height, 76);
+                let cap_ms = cap_start.elapsed().as_millis() as u32;
+                if let Some(bytes) = jpeg_bytes {
+                    let b64 = BASE64_STANDARD.encode(&bytes);
+                    LiveDisplayPreviewFrame {
+                        status: "FRAME".to_string(),
+                        image_url: Some(format!("data:image/jpeg;base64,{b64}")),
+                        checksum: Some(raw.checksum.to_string()),
+                        capture_engine: raw.capture_engine.to_string(),
+                        capture_ms: cap_ms,
+                        width: raw.width,
+                        height: raw.height,
+                    }
+                } else {
+                    LiveDisplayPreviewFrame {
+                        status: "UNAVAILABLE".to_string(),
+                        image_url: None,
+                        checksum: None,
+                        capture_engine: raw.capture_engine.to_string(),
+                        capture_ms: cap_ms,
+                        width: 0,
+                        height: 0,
+                    }
+                }
+            }
+            RawCaptureOutcome::Unchanged {
+                checksum,
+                capture_engine,
+            } => LiveDisplayPreviewFrame {
+                status: "UNCHANGED".to_string(),
+                image_url: None,
+                checksum: Some(checksum.to_string()),
+                capture_engine: capture_engine.to_string(),
+                capture_ms: cap_start.elapsed().as_millis() as u32,
+                width: 0,
+                height: 0,
+            },
+            RawCaptureOutcome::Minimized | RawCaptureOutcome::NotFound => {
+                // Final fallback to legacy thumbnail path on unsupported platforms / sessions
+                if let Some(url) = capture_screen_thumbnail(x, y, width, height, show_cursor) {
+                    LiveDisplayPreviewFrame {
+                        status: "FRAME".to_string(),
+                        image_url: Some(url),
+                        checksum: None,
+                        capture_engine: "FALLBACK".to_string(),
+                        capture_ms: cap_start.elapsed().as_millis() as u32,
+                        width: 0,
+                        height: 0,
+                    }
+                } else {
+                    LiveDisplayPreviewFrame {
+                        status: "UNAVAILABLE".to_string(),
+                        image_url: None,
+                        checksum: None,
+                        capture_engine: "FALLBACK".to_string(),
+                        capture_ms: cap_start.elapsed().as_millis() as u32,
+                        width: 0,
+                        height: 0,
+                    }
+                }
+            }
+        }
+    })
+    .await
+    .unwrap_or(LiveDisplayPreviewFrame {
+        status: "UNAVAILABLE".to_string(),
+        image_url: None,
+        checksum: None,
+        capture_engine: "FALLBACK".to_string(),
+        capture_ms: 0,
+        width: 0,
+        height: 0,
+    })
+}
+
+#[tauri::command]
+async fn release_display_live_preview() {
+    // Advance generation immediately so any queued/in-flight capture drops its session on exit
+    INSPECTOR_PREVIEW_GEN.fetch_add(1, Ordering::SeqCst);
+    let _ = tokio::task::spawn_blocking(|| {
+        lock_inspector_dxgi().reset();
+    })
+    .await;
 }
 
 #[tauri::command]
@@ -656,12 +845,82 @@ async fn uninstall_os_virtual_display_driver() -> Result<String, String> {
     uninstall_virtual_driver().await
 }
 
+#[tauri::command]
+async fn save_file_bytes(path: String, data: Vec<u8>) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        let p = std::path::PathBuf::from(&path);
+        if let Some(parent) = p.parent() {
+            if !parent.as_os_str().is_empty() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+        }
+        std::fs::write(&p, &data).map_err(|e| format!("Failed to write file {}: {}", path, e))?;
+        Ok(path)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 
+#[tauri::command]
+async fn read_file_text(path: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        std::fs::read_to_string(&path).map_err(|e| format!("Failed to read file {}: {}", path, e))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn discover_lan_av_devices() -> Vec<server::discovery::DiscoveredLanDevice> {
+    tokio::task::spawn_blocking(server::discovery::scan_lan_av_devices_sync)
+        .await
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn reveal_in_folder(path: String) -> Result<bool, String> {
+    let p = std::path::PathBuf::from(&path);
+    #[cfg(windows)]
+    {
+        let mut cmd = std::process::Command::new("explorer");
+        if p.exists() {
+            cmd.arg(format!("/select,{}", path));
+        } else if let Some(parent) = p.parent() {
+            cmd.arg(parent);
+        } else {
+            cmd.arg(&path);
+        }
+        cmd.spawn().map_err(|e| format!("Failed to open Explorer: {e}"))?;
+        return Ok(true);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = std::process::Command::new("open");
+        if p.exists() {
+            cmd.arg("-R").arg(&path);
+        } else if let Some(parent) = p.parent() {
+            cmd.arg(parent);
+        }
+        cmd.spawn().map_err(|e| format!("Failed to open Finder: {e}"))?;
+        return Ok(true);
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let target = p.parent().unwrap_or(&p);
+        std::process::Command::new("xdg-open")
+            .arg(target)
+            .spawn()
+            .map_err(|e| format!("Failed to open folder: {e}"))?;
+        Ok(true)
+    }
+}
 
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
@@ -689,6 +948,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_connected_displays,
             get_system_audio_level,
+            capture_display_live_preview,
+            release_display_live_preview,
             capture_display_frame,
             capture_all_screens,
             validate_bandwidth,
@@ -726,7 +987,11 @@ pub fn run() {
             get_virtual_driver_status,
             install_os_virtual_display_driver,
             toggle_virtual_display_active_state,
-            uninstall_os_virtual_display_driver
+            uninstall_os_virtual_display_driver,
+            save_file_bytes,
+            read_file_text,
+            reveal_in_folder,
+            discover_lan_av_devices
         ])
         .run(tauri::generate_context!())
         .expect("error while running xteon application");

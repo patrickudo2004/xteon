@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useRigStore } from '../../store/useRigStore';
 import { CameraStreamPlayer } from '../live/CameraStreamPlayer';
+import { LiveDisplayPreviewPlayer } from './LiveDisplayPreviewPlayer';
+import { StageLinkLivePreviewPlayer } from './StageLinkLivePreviewPlayer';
 import {
   Monitor,
   Camera,
@@ -24,7 +26,7 @@ import {
   AppWindow,
 } from 'lucide-react';
 
-export const LiveMapInspector: React.FC = () => {
+export const LiveMapInspector: React.FC<{ mode?: 'HARDWARE' | 'STAGELINK' }> = ({ mode = 'HARDWARE' }) => {
   const {
     selectedLiveElement,
     selectLiveElement,
@@ -35,6 +37,8 @@ export const LiveMapInspector: React.FC = () => {
     updateDisplayAlias,
     updateDisplayStageZone,
     resetDisplayToDefault,
+    toggleDisplayFreeze,
+    openTestPatternModal,
     updateCameraAlias,
     updateCameraStageZone,
     resetCameraToDefault,
@@ -61,55 +65,88 @@ export const LiveMapInspector: React.FC = () => {
   const [whisperText, setWhisperText] = useState('');
   const [selectedWinId, setSelectedWinId] = useState('');
 
-  if (!selectedLiveElement) return null;
+  const selectedId = selectedLiveElement?.id || '';
 
-  const selectedId = selectedLiveElement.id;
+  // Mode-scoped selection with automatic smart fallback so both maps always show a rich right inspector
+  const stageSlot =
+    mode === 'STAGELINK'
+      ? stageLinkSlots.find(
+          (s) =>
+            s.id === selectedId ||
+            s.id === selectedId.replace('stage-node-', '') ||
+            s.id === selectedId.replace('edge-stage-', '')
+        ) || stageLinkSlots[0] || null
+      : null;
 
-  // 1. Check if selected element is a Wireless StageLink slot
-  const stageSlot = stageLinkSlots.find(
-    (s) =>
-      s.id === selectedId ||
-      s.id === selectedId.replace('stage-node-', '') ||
-      s.id === selectedId.replace('edge-stage-', '')
-  );
+  const camera =
+    mode === 'HARDWARE'
+      ? liveCameras.find(
+          (c) =>
+            c.id === selectedId ||
+            c.id === selectedId.replace('cam-node-', '') ||
+            c.id === selectedId.replace('edge-cam-', '')
+        ) || null
+      : null;
 
-  // 2. Check if selected element is a camera
-  const camera = !stageSlot
-    ? liveCameras.find(
-        (c) =>
-          c.id === selectedId ||
-          c.id === selectedId.replace('cam-node-', '') ||
-          c.id === selectedId.replace('edge-cam-', '')
-      )
-    : null;
-
-  // 3. Check if selected element is a display
   const display =
-    !stageSlot && !camera
+    mode === 'HARDWARE' && !camera
       ? liveDisplays.find(
           (d) =>
             d.id === selectedId ||
             d.id === selectedId.replace('disp-node-', '') ||
             d.id === selectedId.replace('edge-host-', '')
         ) ||
-        (selectedId === 'host-pc'
-          ? liveDisplays.find((d) => d.osIndex === 1) || liveDisplays[0]
-          : null)
+        liveDisplays.find((d) => d.osIndex > 1) ||
+        liveDisplays.find((d) => d.osIndex === 1) ||
+        liveDisplays[0] ||
+        null
       : null;
+
+  if (mode === 'STAGELINK' && !stageSlot) {
+    return (
+      <div className="w-full bg-[var(--bg-header)] p-4 flex flex-col h-full select-none text-[var(--text-primary)] font-mono text-xs space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
+          <div className="flex items-center gap-2">
+            <Radio className="w-4 h-4 text-[var(--accent-emerald)]" />
+            <span className="font-bold uppercase tracking-wider">StageLink Inspector</span>
+          </div>
+          <button
+            onClick={() => setLiveMapInspectorDockState('COLLAPSED')}
+            className="p-1 rounded bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-color)] cursor-pointer"
+            title="Collapse inspector"
+          >
+            <PanelRightClose className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        <div className="p-4 rounded-xl bg-[var(--bg-card)] border border-dashed border-[var(--border-color)] text-center space-y-3">
+          <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+            No wireless StageLink receiver slots active yet. Scan the QR code or create a slot to see its live preview and controls here.
+          </p>
+          <button
+            onClick={() => openQrForStageSlot('AUTO_STAGE')}
+            className="w-full py-2 px-3 rounded-xl bg-[var(--badge-cyan-bg)] border border-[var(--badge-cyan-border)] text-[var(--badge-cyan-text)] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>Pair Stage Receiver (QR)</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!stageSlot && !camera && !display) {
     return (
       <div className="w-full bg-[var(--bg-header)] p-4 flex flex-col h-full select-none text-[var(--text-primary)] font-mono text-xs space-y-3">
         <div className="flex items-center justify-between pb-2 border-b border-[var(--border-color)]">
-          <span className="font-bold text-[var(--text-muted)]">Live Inspector</span>
+          <span className="font-bold text-[var(--text-muted)]">Hardware Signal Inspector</span>
           <button
-            onClick={() => selectLiveElement(null, null)}
+            onClick={() => setLiveMapInspectorDockState('COLLAPSED')}
             className="p-1 rounded hover:bg-[var(--bg-subcard)] text-[var(--text-muted)] cursor-pointer"
           >
-            ✕
+            <PanelRightClose className="w-3.5 h-3.5" />
           </button>
         </div>
-        <p className="text-[var(--text-muted)] text-[11px]">Select a display, camera, or StageLink slot to inspect live hardware telemetry.</p>
+        <p className="text-[var(--text-muted)] text-[11px]">Select a display or camera node to inspect live hardware telemetry.</p>
       </div>
     );
   }
@@ -117,7 +154,7 @@ export const LiveMapInspector: React.FC = () => {
   // --- WIRELESS STAGELINK INSPECTOR VIEW ---
   if (stageSlot) {
     return (
-      <div className="w-full bg-[var(--bg-header)] border-l border-[var(--border-color)] p-4 flex flex-col h-full select-none overflow-y-auto text-[var(--text-primary)] font-mono text-xs space-y-4 shadow-2xl">
+      <div className="w-full bg-[var(--bg-header)] border-l border-[var(--border-color)] p-4 block h-full select-none overflow-y-auto text-[var(--text-primary)] font-mono text-xs space-y-4 shadow-2xl">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
           <div className="flex items-center gap-2">
             <Radio className="w-4 h-4 text-[var(--accent-emerald)]" />
@@ -145,8 +182,9 @@ export const LiveMapInspector: React.FC = () => {
               </>
             )}
             <button
-              onClick={() => selectLiveElement(null, null)}
+              onClick={() => setLiveMapInspectorDockState('COLLAPSED')}
               className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              title="Close inspector"
             >
               <X className="w-4 h-4" />
             </button>
@@ -162,19 +200,54 @@ export const LiveMapInspector: React.FC = () => {
           </div>
           <div className="text-xs font-bold text-[var(--text-primary)]">{stageSlot.name}</div>
           <div className="text-[10px] text-[var(--text-muted)]">
-            📍 {stageSlot.stage_zone} • {stageSlot.source_mode} ({stageSlot.max_width}w @ {stageSlot.target_fps} FPS)
+            📍 {stageSlot.stage_zone} • {stageSlot.source_mode}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
+            <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subcard)] border border-[var(--border-color)] text-cyan-300 font-bold">
+              {stageSlot.live_fps || 0} / {stageSlot.target_fps} FPS
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[var(--text-primary)]">
+              {stageSlot.output_width && stageSlot.output_height
+                ? `${stageSlot.output_width}×${stageSlot.output_height}`
+                : stageSlot.max_width <= 960
+                ? '540p'
+                : stageSlot.max_width <= 1280
+                ? '720p HD'
+                : '1080p HD'}
+            </span>
+            <span
+              className={`px-1.5 py-0.5 rounded border font-bold ${
+                stageSlot.active_transport === 'WEBRTC_H264'
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  : 'bg-[var(--bg-subcard)] border-[var(--border-color)] text-cyan-300'
+              }`}
+            >
+              {stageSlot.active_transport === 'WEBRTC_H264'
+                ? '⚡ WebRTC H.264'
+                : stageSlot.active_transport === 'WS_CANVAS'
+                ? 'Direct Canvas'
+                : stageSlot.transport_mode === 'CANVAS_WS'
+                ? 'Canvas WS'
+                : 'WebRTC Ready'}
+            </span>
+            {stageSlot.capture_engine && stageSlot.capture_engine !== 'STANDBY' && (
+              <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[var(--text-muted)]">
+                {stageSlot.capture_engine === 'DXGI_GPU' ? 'DXGI GPU' : stageSlot.capture_engine === 'DWM_WINDOW' ? 'DWM Win' : 'DWM GDI'}
+              </span>
+            )}
+            <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subcard)] border border-[var(--border-color)] text-emerald-300 font-bold">
+              {stageSlot.glass_latency_ms && stageSlot.glass_latency_ms > 0
+                ? `${stageSlot.glass_latency_ms}ms G2G`
+                : `${(stageSlot.capture_ms || 0) + (stageSlot.encode_ms || 0)}ms host`}
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-[var(--bg-subcard)] border border-[var(--border-color)] text-[var(--text-muted)]">
+              {stageSlot.last_frame_kb || 0} KB/f
+            </span>
           </div>
         </div>
 
-        <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-[var(--border-color)] flex items-center justify-center">
-          {stageSlot.preview_data_url ? (
-            <img src={stageSlot.preview_data_url} alt={stageSlot.name} className="w-full h-full object-contain" />
-          ) : (
-            <div className="text-[11px] text-slate-400 p-4 text-center">
-              Scan QR code on stage tablet to begin streaming
-            </div>
-          )}
-        </div>
+        {/* Live Smooth StageLink Confidence Preview (Local WebSocket Stream) */}
+        <StageLinkLivePreviewPlayer key={stageSlot.id} slot={stageSlot} />
 
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -235,7 +308,7 @@ export const LiveMapInspector: React.FC = () => {
               type="text"
               value={whisperText}
               onChange={(e) => setWhisperText(e.target.value)}
-              placeholder="Message to pulpit..."
+              placeholder="Message to stage..."
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && whisperText.trim()) {
                   sendStageLinkWhisper(stageSlot.id, whisperText, 'WARN', 25);
@@ -266,7 +339,7 @@ export const LiveMapInspector: React.FC = () => {
     const isFeedActive = camera.isLiveFeedEnabled !== false;
 
     return (
-      <div className="w-full bg-[var(--bg-header)] border-l border-[var(--border-color)] p-4 flex flex-col h-full select-none overflow-y-auto text-[var(--text-primary)] font-mono text-xs space-y-4 shadow-2xl">
+      <div className="w-full bg-[var(--bg-header)] border-l border-[var(--border-color)] p-4 block h-full select-none overflow-y-auto text-[var(--text-primary)] font-mono text-xs space-y-4 shadow-2xl">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
           <div className="flex items-center gap-2">
             <Camera className="w-4 h-4 text-[var(--accent-amber)]" />
@@ -292,8 +365,9 @@ export const LiveMapInspector: React.FC = () => {
               </>
             )}
             <button
-              onClick={() => selectLiveElement(null, null)}
+              onClick={() => setLiveMapInspectorDockState('COLLAPSED')}
               className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer"
+              title="Close inspector"
             >
               <X className="w-4 h-4" />
             </button>
@@ -408,7 +482,7 @@ export const LiveMapInspector: React.FC = () => {
   const activeWinChoice = selectedWinId || routableWins[0]?.hwnd_id || '';
 
   return (
-    <div className="w-full bg-[var(--bg-header)] border-l border-[var(--border-color)] p-4 flex flex-col h-full select-none overflow-y-auto text-[var(--text-primary)] font-mono text-xs space-y-4 shadow-2xl">
+    <div className="w-full bg-[var(--bg-header)] border-l border-[var(--border-color)] p-4 block h-full select-none overflow-y-auto text-[var(--text-primary)] font-mono text-xs space-y-4 shadow-2xl">
       <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
         <div className="flex items-center gap-2">
           <Monitor className="w-4 h-4 text-[var(--accent-cyan)]" />
@@ -434,28 +508,63 @@ export const LiveMapInspector: React.FC = () => {
             </>
           )}
           <button
-            onClick={() => selectLiveElement(null, null)}
+            onClick={() => setLiveMapInspectorDockState('COLLAPSED')}
             className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer"
+            title="Close inspector"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
+      {/* Live Targeted DXGI Display Confidence Preview — pinned right at top, zero flex collapse */}
+      <LiveDisplayPreviewPlayer key={display!.id} display={display!} />
+
       <div className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] space-y-2">
         <div className="flex items-center justify-between text-[10px]">
-          <span className="text-[var(--text-muted)] uppercase font-bold">Physical Connection</span>
+          <span className="text-[var(--text-muted)] uppercase font-bold">
+            {display!.portType === 'WIRELESS' ? 'OS Wireless Display' : 'Physical GPU Connection'}
+          </span>
           <span className="text-[var(--accent-emerald)] font-bold flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[var(--accent-emerald)] animate-pulse" />
             <span>SIGNAL LOCKED</span>
           </span>
         </div>
         <div className="text-xs font-bold text-[var(--text-primary)]">
-          Screen {display!.osIndex}: {display!.name}
+          Screen {display!.osIndex}: {display!.customAlias || display!.name}
         </div>
         <div className="text-[10px] text-[var(--text-muted)]">
-          {display!.activeResolution.width}x{display!.activeResolution.height} @ {display!.refreshRateHz}Hz • {display!.portType}
+          {display!.activeResolution.width}×{display!.activeResolution.height} @ {display!.refreshRateHz}Hz • {display!.portType.replace(/_/g, ' ')}
         </div>
+        <div className="text-[10px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 border-t border-[var(--border-color)]">
+          <span>Vendor: <strong className="text-[var(--text-primary)]">{display!.vendor}</strong></span>
+          <span>•</span>
+          <span className="truncate">Model: <strong className="text-[var(--text-primary)]">{display!.model}</strong></span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        <button
+          onClick={() => flashDisplay(display!.id)}
+          className="min-h-[34px] rounded-lg bg-[var(--badge-amber-bg)] border border-[var(--badge-amber-border)] text-[var(--badge-amber-text)] font-bold flex items-center justify-center gap-1 cursor-pointer"
+        >
+          <Zap className="w-3 h-3" />
+          <span>Flash</span>
+        </button>
+        <button
+          onClick={() => openTestPatternModal(display!.id)}
+          className="min-h-[34px] rounded-lg bg-[var(--badge-cyan-bg)] border border-[var(--badge-cyan-border)] text-[var(--badge-cyan-text)] font-bold flex items-center justify-center gap-1 cursor-pointer"
+        >
+          <Sparkles className="w-3 h-3" />
+          <span>Pattern</span>
+        </button>
+        <button
+          onClick={() => toggleDisplayFreeze(display!.id)}
+          className="min-h-[34px] rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] font-bold flex items-center justify-center gap-1 cursor-pointer"
+        >
+          <Snowflake className="w-3 h-3" />
+          <span>{display!.isFrozen ? 'Unfrz' : 'Freeze'}</span>
+        </button>
       </div>
 
       <div className="space-y-3">

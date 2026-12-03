@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Comprehensive User Guide & Field Manual | Xteon Pro AV</title>
-  <meta name="description" content="Step-by-step instructions and technical field manual for every feature in Xteon Pro AV: CAD signal routing, virtual distribution, cable label printing, acoustic delay, and protocol integrations." />
+  <title>Operator User Guide &amp; Field Manual | Xteon Pro AV</title>
+  <meta name="description" content="Complete v1.5.0 field manual for Xteon Pro AV: Plan Studio with inline site photos, Live Signal Topology with DXGI video previews, StageLink WebRTC H.264 wireless confidence monitors, cable label exports, and acoustic delay." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,8 +13,6 @@
   <style>
     body { font-family: 'Inter', sans-serif; background-color: #090d16; color: #cbd5e1; }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .guide-step { counter-increment: step-counter; }
-    .step-number::before { content: counter(step-counter); }
     html { scroll-behavior: smooth; }
   </style>
 </head>
@@ -22,26 +20,23 @@
 
   <!-- Top Sticky Navigation -->
   <header class="border-b border-slate-800 bg-[#090d16]/90 backdrop-blur-md sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <a href="/" class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center font-mono font-black text-slate-950 text-sm shadow-[0_0_15px_rgba(6,182,212,0.4)] border border-cyan-400/40">
-            XT
-          </div>
-          <div>
-            <span class="font-mono text-base font-black tracking-wider text-white">XTEON</span>
-            <span class="text-[9px] ml-1.5 px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 mono font-bold">MANUAL & HELP</span>
-          </div>
-        </a>
-      </div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="/" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center font-mono font-black text-slate-950 text-sm shadow-[0_0_15px_rgba(6,182,212,0.4)] border border-cyan-400/40">
+          XT
+        </div>
+        <div>
+          <span class="font-mono text-base font-black tracking-wider text-white">XTEON</span>
+          <span class="text-[9px] ml-1.5 px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 mono font-bold">MANUAL <span data-latest-version>v1.5.0</span></span>
+        </div>
+      </a>
 
-      <div class="flex items-center gap-4 text-xs mono">
-        <a href="/" class="hover:text-cyan-400 transition">← Back to Home</a>
-        <a href="/demo" class="hover:text-cyan-400 transition text-cyan-300 font-bold">✨ Interactive Demo</a>
-        <a href="/cheat-sheets" class="hover:text-cyan-400 transition text-amber-400">Calibration Cheat Sheets</a>
-        <a href="/eula" class="hover:text-cyan-400 transition">EULA</a>
-        <a href="/#downloads" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-400 border border-cyan-500/30 transition">
-          Download App
+      <div class="flex items-center gap-3 sm:gap-4 text-xs mono">
+        <a href="/" class="hover:text-cyan-400 transition">← Home</a>
+        <a href="/demo" class="hover:text-cyan-400 transition text-cyan-300 font-bold">Live Web Demo</a>
+        <a href="/cheat-sheets" class="hidden sm:inline hover:text-cyan-400 transition text-amber-400">Calibration Guides</a>
+        <a href="/#downloads" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-400 border border-cyan-500/30 transition font-bold">
+          Download
         </a>
       </div>
     </div>
@@ -49,36 +44,34 @@
 
   <!-- Main Container with Sidebar + Content -->
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1 grid grid-cols-1 lg:grid-cols-4 gap-8">
-    
+
     <!-- Left Sticky Table of Contents -->
     <aside class="hidden lg:block col-span-1">
       <div class="sticky top-24 space-y-4 text-xs mono bg-slate-900/50 p-5 rounded-2xl border border-slate-800">
         <div class="text-white font-bold uppercase tracking-wider text-[11px] pb-2 border-b border-slate-800 flex items-center justify-between">
           <span>Field Manual Index</span>
-          <span class="text-cyan-400 text-[10px]" data-latest-version>v1.4.0</span>
+          <span class="text-cyan-400 text-[10px]" data-latest-version>v1.5.0</span>
         </div>
         <nav class="space-y-1.5 text-slate-400">
-          <a href="#quick-start" class="block hover:text-cyan-400 py-1 transition">1. Quick Start & Shortcuts</a>
-          <a href="#canvas-routing" class="block hover:text-cyan-400 py-1 transition">2. CAD Canvas & Routing</a>
-          <a href="#virtual-splitters" class="block hover:text-cyan-400 py-1 transition">3. Splitters & DAs</a>
-          <a href="#stagelink-confidence" class="block hover:text-cyan-400 py-1 transition text-cyan-300 font-bold">4. Wireless StageLink & App Caster</a>
-          <a href="#stage-whisper" class="block hover:text-cyan-400 py-1 transition text-amber-300">5. Stage Whisper (Silent Cues)</a>
-          <a href="#mobile-tester" class="block hover:text-cyan-400 py-1 transition">6. Mobile Companion Tester</a>
-          <a href="#display-convergence" class="block hover:text-cyan-400 py-1 transition">7. Display Convergence</a>
-          <a href="#camera-ingest" class="block hover:text-cyan-400 py-1 transition">8. Camera Ingest & NDI</a>
-          <a href="#label-exporter" class="block hover:text-cyan-400 py-1 transition">9. Industrial Cable Labels</a>
-          <a href="#vector-blueprint" class="block hover:text-cyan-400 py-1 transition">10. Vector FOH Blueprint</a>
-          <a href="#acoustic-delay" class="block hover:text-cyan-400 py-1 transition">11. Acoustic Delay Physics</a>
-          <a href="#show-shields" class="block hover:text-cyan-400 py-1 transition">12. Show Shields & Blackbox</a>
-          <a href="#protocols" class="block hover:text-cyan-400 py-1 transition">13. Companion, OSC & OBS</a>
-          <a href="#templates" class="block hover:text-cyan-400 py-1 transition">14. Saving & Templates</a>
+          <a href="#quick-start" class="block hover:text-cyan-400 py-1 transition">1. 3-Workspace Layout &amp; Themes</a>
+          <a href="#plan-studio" class="block hover:text-cyan-400 py-1 transition">2. Plan Studio &amp; Custom Gear</a>
+          <a href="#site-photos" class="block hover:text-cyan-400 py-1 transition text-cyan-300 font-bold">3. Inline Site Reference Photos</a>
+          <a href="#live-topology" class="block hover:text-cyan-400 py-1 transition text-emerald-300 font-bold">4. Signal Topology &amp; Live DXGI Preview</a>
+          <a href="#stagelink-webrtc" class="block hover:text-cyan-400 py-1 transition text-purple-300 font-bold">5. StageLink™ WebRTC &amp; StageLink Map</a>
+          <a href="#stage-whisper" class="block hover:text-cyan-400 py-1 transition text-amber-300">6. Stage Whisper &amp; Panic Controls</a>
+          <a href="#mobile-tester" class="block hover:text-cyan-400 py-1 transition">7. Mobile Screen Tester (Port 8766)</a>
+          <a href="#camera-ingest" class="block hover:text-cyan-400 py-1 transition">8. Camera Ingest &amp; Sensor Standby</a>
+          <a href="#exports-labels" class="block hover:text-cyan-400 py-1 transition">9. Exports, Labels &amp; Blueprints</a>
+          <a href="#acoustic-delay" class="block hover:text-cyan-400 py-1 transition">10. Acoustic Delay Physics</a>
+          <a href="#show-shields" class="block hover:text-cyan-400 py-1 transition">11. Show Shields &amp; LAN mDNS</a>
+          <a href="#auto-updater" class="block hover:text-cyan-400 py-1 transition">12. Signed Auto-Updater &amp; Offline</a>
         </nav>
       </div>
     </aside>
 
     <!-- Right Content Area -->
-    <main class="col-span-1 lg:col-span-3 space-y-12 text-sm leading-relaxed">
-      
+    <main class="col-span-1 lg:col-span-3 space-y-10 text-sm leading-relaxed">
+
       <!-- Header Banner -->
       <div class="border-b border-slate-800 pb-6">
         <div class="text-cyan-400 text-xs uppercase mono font-bold tracking-widest mb-1">Official Operator Documentation</div>
@@ -86,398 +79,231 @@
           Xteon Pro AV Complete Field Manual
         </h1>
         <p class="text-slate-400 text-xs sm:text-sm mt-2">
-          Step-by-step operational workflows for Front of House (FOH) engineers, video directors, and stage technicians. Learn how to master every tool included in the <span data-latest-version>v1.3.2</span> suite.
+          Step-by-step operational workflows for Front of House (FOH) engineers, video directors, and stage technicians using the <span data-latest-version>v1.5.0</span> desktop suite.
         </p>
       </div>
 
-      <!-- Section 1: Quick Start -->
+      <!-- Chapter 1 -->
       <section id="quick-start" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
           <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">01</span>
-          <h2 class="text-xl font-bold text-white">Quick Start & Keyboard Shortcuts</h2>
+          <h2 class="text-xl font-bold text-white">3-Workspace Architecture, Shortcuts &amp; Themes</h2>
         </div>
         <p class="text-xs text-slate-300">
-          Xteon operates as an offline, high-speed desktop CAD workstation. Familiarize yourself with the core navigational bindings:
+          Xteon organizes the entire production lifecycle into <strong>3 clean top-bar workspaces</strong> so physical hardware, CAD plans, and wireless StageLink receivers never collide:
         </p>
-        <div class="grid sm:grid-cols-2 gap-3 text-xs mono">
+        <div class="grid sm:grid-cols-3 gap-3 text-xs">
+          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+            <strong class="text-cyan-400 mono block mb-1">PLAN</strong>
+            <p class="text-slate-400">Offline CAD rig canvas, expanded hardware library, inline site photos, bandwidth validation, and crew exports.</p>
+          </div>
+          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+            <strong class="text-emerald-400 mono block mb-1">LIVE</strong>
+            <p class="text-slate-400">Toggle between <strong>Multiview Grid</strong> and the <strong>Signal Topology Map</strong> for physical HDMI/DP/USB-C/OS-Wireless outputs, cameras, and LAN mDNS discovery.</p>
+          </div>
+          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+            <strong class="text-purple-400 mono block mb-1">STAGE</strong>
+            <p class="text-slate-400">Toggle between <strong>Stage Decks</strong> and the dedicated <strong>StageLink Map</strong> for wireless QR-paired tablets, WebRTC H.264 casting, and Stage Whispers.</p>
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3 text-xs mono pt-1">
           <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 flex justify-between items-center">
-            <span class="text-slate-400">Pan Canvas</span>
-            <span class="text-cyan-400 font-bold">Space + Drag or Middle Mouse</span>
+            <span class="text-slate-400">Save / Save As Project</span>
+            <span class="text-emerald-400 font-bold">Ctrl+S / Ctrl+Shift+S</span>
           </div>
           <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 flex justify-between items-center">
-            <span class="text-slate-400">Zoom In / Out</span>
-            <span class="text-cyan-400 font-bold">Scroll Wheel / Pinch</span>
+            <span class="text-slate-400">Toggle Hardware Library</span>
+            <span class="text-cyan-400 font-bold">Ctrl+B (Cmd+B on Mac)</span>
           </div>
           <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 flex justify-between items-center">
-            <span class="text-slate-400">Save Project</span>
-            <span class="text-emerald-400 font-bold">Ctrl + S (Cmd + S on Mac)</span>
+            <span class="text-slate-400">Open / New Plan</span>
+            <span class="text-cyan-400 font-bold">Ctrl+O / Ctrl+N</span>
           </div>
           <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 flex justify-between items-center">
-            <span class="text-slate-400">Delete Node / Cable</span>
-            <span class="text-rose-400 font-bold">Delete or Backspace</span>
+            <span class="text-slate-400">Switch Theme (Tools Menu)</span>
+            <span class="text-slate-200 font-bold">Dark • Pure Black • Console • Daylight</span>
           </div>
         </div>
       </section>
 
-      <!-- Section 2: CAD Routing -->
-      <section id="canvas-routing" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
+      <!-- Chapter 2 -->
+      <section id="plan-studio" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
           <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">02</span>
-          <h2 class="text-xl font-bold text-white">CAD Canvas, Device Nodes & Cable Routing</h2>
+          <h2 class="text-xl font-bold text-white">Plan Studio, Multi-Discipline Library &amp; Custom Venue Gear</h2>
         </div>
-        <div class="space-y-4 text-xs text-slate-300">
-          <div>
-            <h3 class="font-bold text-white text-sm mb-1">Step 1: Adding Hardware Nodes</h3>
-            <p>Click the <strong>Add Device</strong> dropdown in the top toolbar to instantiate hardware nodes. You can select from:</p>
-            <ul class="list-disc list-inside mt-1.5 space-y-1 text-slate-400 pl-2">
-              <li><strong>Sources:</strong> Media Servers (Disguise, Hippotizer, Resolume), Laptops (HDMI/Type-C), PTZ Cameras, SDI Routers.</li>
-              <li><strong>Processors:</strong> LED Processors (NovaStar MCTRL4K, Brompton Tessera SX40/S8), Video Switchers (Barco E2, Blackmagic ATEM), Decimator MD-HX Cross Converters.</li>
-              <li><strong>Sinks:</strong> LED Video Walls, Projectors, Commercial Smart TVs, Confidence Monitors (DSM).</li>
-            </ul>
-          </div>
-          <div>
-            <h3 class="font-bold text-white text-sm mb-1">Step 2: Drawing Cable Connections</h3>
-            <p>Hover over any <strong>Output Port Handle</strong> (right side of a device node), click and drag a bezier connection line to an <strong>Input Port Handle</strong> on a downstream destination node.</p>
-          </div>
-          <div>
-            <h3 class="font-bold text-white text-sm mb-1">Step 3: Real-Time Signal Validation</h3>
-            <p>Click on any drawn cable to inspect its parameters in the right-hand inspector panel. Xteon instantly calculates:</p>
-            <ul class="list-disc list-inside mt-1.5 space-y-1 text-slate-400 pl-2">
-              <li><strong>Calculated Bandwidth (Gbps):</strong> Evaluates resolution, frame rate (e.g. 59.94Hz), and color bit-depth.</li>
-              <li><strong>Distance Limits:</strong> Flags a <span class="text-rose-400 font-bold">CRITICAL WARNING</span> if you exceed copper limits (e.g., HDMI 2.0 copper over 5 meters) and suggests Fiber AOC or HDBaseT conversion.</li>
-            </ul>
-          </div>
+        <div class="space-y-3 text-xs text-slate-300">
+          <p>Use the docked left <strong>Hardware Library</strong> to search, click, or drag gear onto the infinite CAD canvas across <strong>Video, Audio (Dante/MADI/XLR), Network (AV-over-IP Switches, NDI, Stage Wi-Fi 6E APs), Show Control (Stream Deck, DMX Lighting Consoles, Intercoms)</strong>, and <strong>Sinks</strong>.</p>
+          <ul class="list-disc list-inside space-y-1.5 text-slate-400 pl-2">
+            <li><strong>Custom Venue Gear Creator:</strong> Click <strong>+ Create Custom Venue Gear</strong> inside the Hardware Library to define any venue-specific matrix, processor, or console with custom input/output ports and reuse it across projects.</li>
+            <li><strong>Cable Physics Validation:</strong> Drag from any right-side Output handle to a left-side Input handle. Click the cable pill (e.g. <code>CBL-001</code>) to assign a custom cable tag (e.g. <code>VID-MAIN-01</code>), length, and medium — Xteon immediately flags copper over-distance limits and bandwidth overruns.</li>
+            <li><strong>Starter Templates:</strong> Load pre-built rigs from <strong>File → Starter Templates</strong> or use <strong>Fork Live Rig to Plan</strong> in the Live workspace to turn your plugged-in displays into an editable schematic.</li>
+          </ul>
         </div>
       </section>
 
-      <!-- Section 3: Virtual Splitters -->
-      <section id="virtual-splitters" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
+      <!-- Chapter 3 -->
+      <section id="site-photos" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-cyan-500/30 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
           <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">03</span>
-          <h2 class="text-xl font-bold text-white">Virtual Distribution Amplifiers & Splitter Branching</h2>
-        </div>
-        <p class="text-xs text-slate-300">
-          In live events, a single output from a video switcher often feeds an array of distributed TVs and confidence monitors via a 1x2, 1x4, or 1x8 Distribution Amplifier (DA).
-        </p>
-        <div class="space-y-3 text-xs text-slate-300">
-          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
-            <strong class="text-white block mb-1">How to Configure a Splitter Branch:</strong>
-            <ol class="list-decimal list-inside space-y-1 text-slate-400">
-              <li>Add a <strong>Distribution Amp (Splitter)</strong> node to the canvas.</li>
-              <li>In the node inspector, choose your multiplier (e.g., <strong>1x4</strong> or <strong>1x8</strong>).</li>
-              <li>Connect your upstream source into the input port.</li>
-              <li>Connect the output ports to your stage TVs and confidence monitors.</li>
-              <li>Assign unique stage zone names (e.g., <em>"Stage Left Green Room"</em>, <em>"FOH VIP Lounge"</em>) to each downstream branch.</li>
-            </ol>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 4: StageLink Wireless Confidence Monitors & App Caster -->
-      <section id="stagelink-confidence" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-cyan-500/30 space-y-5">
-        <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">04</span>
           <div>
-            <h2 class="text-xl font-bold text-white">StageLink™ Wireless Confidence Monitors & App Caster</h2>
-            <span class="text-[10px] text-cyan-400 font-mono uppercase tracking-wider font-bold">New in v1.4.0 • Zero-Driver Wi-Fi Video Streaming</span>
+            <h2 class="text-xl font-bold text-white">Site Reference Photos (Nodes, Pathways &amp; Inline Canvas)</h2>
+            <span class="text-[10px] text-cyan-400 font-mono uppercase font-bold">New in v1.5.0 • Visual Crew Documentation</span>
           </div>
         </div>
-
-        <p class="text-xs text-slate-300 leading-relaxed">
-          <strong>StageLink™</strong> transforms any tablet (iPad, Android), smartphone, or smart TV into a stage confidence monitor over local Wi-Fi. It requires <strong>zero app installation, zero driver downloads, and zero cloud accounts</strong>.
-        </p>
-
-        <div class="grid sm:grid-cols-2 gap-4 text-xs">
-          <div class="p-4 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
-            <div class="text-cyan-400 font-bold mono flex items-center gap-1.5">
-              <span>📱</span> How to Connect Stage Devices (QR Code)
-            </div>
-            <ol class="list-decimal list-inside space-y-1.5 text-slate-400 pl-1">
-              <li>Open the <strong>Stage Displays</strong> tab in Xteon.</li>
-              <li>Click <strong>"Pair Stage Device (QR)"</strong> or the QR button on any receiver slot.</li>
-              <li>Point an iPad, tablet, or smartphone camera at the generated QR code.</li>
-              <li>The device will open the dedicated stage receiver URL directly in its browser.</li>
-              <li>Tap the high-contrast <strong>[ 📱 TAP TO ENTER FULLSCREEN & LOCK STAY-AWAKE ]</strong> button to engage the triple-tier keep-awake engine.</li>
-            </ol>
-          </div>
-
-          <div class="p-4 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
-            <div class="text-cyan-400 font-bold mono flex items-center gap-1.5">
-              <span>🪟</span> Brand-Agnostic Application & Window Caster
-            </div>
-            <p class="text-slate-400 leading-relaxed">
-              Xteon captures and streams any running OS window or desktop surface with zero lag:
-            </p>
-            <ul class="list-disc list-inside space-y-1 text-slate-400 pl-1">
-              <li><strong>Application Window:</strong> Stream slide software (PowerPoint, Keynote), media players (VLC), countdown clocks, or lyrics.</li>
-              <li><strong>Entire Desktop Screen:</strong> Stream full desktop display surfaces.</li>
-              <li><strong>Background Capture:</strong> Streams smoothly even if other windows overlap the source window on the host laptop.</li>
-              <li><strong>100% Native Raster:</strong> Pristine full-screen presentation with no squishing or multi-split complexity.</li>
-            </ul>
-          </div>
-        </div>
-
-        <!-- Triple Tier Keep-Awake Callout -->
-        <div class="p-4 rounded-xl bg-gradient-to-r from-emerald-950/40 to-slate-950 border border-emerald-500/40 text-xs space-y-2">
-          <div class="text-emerald-400 font-bold mono flex items-center gap-2">
-            <span>🛡️</span> Triple-Tier Mobile Keep-Awake Engine
-          </div>
-          <p class="text-slate-300 leading-relaxed">
-            Consumer mobile browsers typically dim their screens after 30 seconds over local HTTP. Xteon's StageLink engine enforces a bulletproof 5-layer stay-awake safeguard activated upon the user's initial touch gesture:
-          </p>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px]">
-            <div class="p-2 rounded bg-slate-900/80 border border-emerald-500/20 text-center">
-              <span class="text-emerald-400 font-bold block">W3C WakeLock</span>
-              <span class="text-slate-500 text-[10px]">API Screen Lock</span>
-            </div>
-            <div class="p-2 rounded bg-slate-900/80 border border-emerald-500/20 text-center">
-              <span class="text-emerald-400 font-bold block">Silent Video</span>
-              <span class="text-slate-500 text-[10px]">Looping Media</span>
-            </div>
-            <div class="p-2 rounded bg-slate-900/80 border border-emerald-500/20 text-center">
-              <span class="text-emerald-400 font-bold block">WebAudio Beat</span>
-              <span class="text-slate-500 text-[10px]">Oscillator Loop</span>
-            </div>
-            <div class="p-2 rounded bg-slate-900/80 border border-emerald-500/20 text-center">
-              <span class="text-emerald-400 font-bold block">Canvas Heartbeat</span>
-              <span class="text-slate-500 text-[10px]">1s GPU Surface Tick</span>
-            </div>
-          </div>
+        <div class="space-y-3 text-xs text-slate-300">
+          <p>Document rear rack patches, wall plate labels, truss mounts, and cable paths directly inside your rig plan:</p>
+          <ol class="list-decimal list-inside space-y-1.5 text-slate-400 pl-1">
+            <li>Click any <strong>Device Node</strong> or <strong>Cable Pathway Pill</strong> on the Plan canvas to open the right Properties Inspector.</li>
+            <li>Scroll to <strong>Site Reference Photos</strong> and click <strong>Add Photo</strong> (images are auto-compressed to clean JPEGs and saved inside the <code>.xteon</code> project file).</li>
+            <li>Add captions (e.g. <em>"Stage Left Patch Panel B"</em>) and click any thumbnail to inspect it full-screen in the <strong>Global Lightbox</strong>.</li>
+            <li>Click the <strong>Show Photos / Hide Photos</strong> toggle on the Plan canvas toolbar to reveal or collapse attached photos directly inside nodes and along cable paths.</li>
+            <li>All attached site photos automatically appear in the <strong>Printable FOH Blueprint</strong>!</li>
+          </ol>
         </div>
       </section>
 
-      <!-- Section 5: Stage Whisper -->
+      <!-- Chapter 4 -->
+      <section id="live-topology" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-emerald-500/30 space-y-4">
+        <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
+          <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 font-mono font-bold flex items-center justify-center text-sm border border-emerald-500/30">04</span>
+          <div>
+            <h2 class="text-xl font-bold text-white">Live Workspace: Signal Topology Map &amp; Live DXGI Video Preview</h2>
+            <span class="text-[10px] text-emerald-400 font-mono uppercase font-bold">New in v1.5.0 • Dedicated Physical &amp; OS-Wireless Map</span>
+          </div>
+        </div>
+        <div class="space-y-3 text-xs text-slate-300">
+          <p>Switch to <strong>LIVE</strong> and choose <strong>Multiview Grid</strong> (side-by-side wall) or <strong>Signal Topology Map</strong> (interactive graph of physical HDMI/DP/USB-C/OS-Wireless outputs, virtual splitters, and cameras):</p>
+          <ul class="list-disc list-inside space-y-1.5 text-slate-400 pl-2">
+            <li><strong>Live Video Preview in Right Inspector:</strong> Clicking any display node shows a smooth targeted single-screen confidence feed right at the top of the right panel via Windows <strong>1–3ms DXGI GPU Desktop Duplication</strong>.</li>
+            <li><strong>Smart Screen 1 Anti-Mirror Standby:</strong> External displays (<code>Screen 2+</code>) auto-play live video immediately. <code>Screen 1</code> (the host laptop displaying Xteon) starts in clean <strong>Standby</strong> with a 1-click <strong>Preview Host Screen</strong> button to avoid infinite mirror tunnels.</li>
+            <li><strong>Cursor, Freeze, Flash &amp; Test Patterns:</strong> Toggle mouse cursor rendering on demand, freeze the preview, flash an 8-second physical identification card, launch SMPTE/Overscan/PLUGE test patterns, or teleport any desktop window to that screen via the <strong>OS Window Director</strong>.</li>
+            <li><strong>Virtual Distribution Branching:</strong> Click <strong>Branch Output (Add Splitter / DA)</strong> to map 1×2, 1×4, or 1×8 splitters and HDBaseT chains downstream from any GPU output.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Chapter 5 -->
+      <section id="stagelink-webrtc" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-purple-500/30 space-y-4">
+        <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
+          <span class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-300 font-mono font-bold flex items-center justify-center text-sm border border-purple-500/30">05</span>
+          <div>
+            <h2 class="text-xl font-bold text-white">StageLink™ Millisecond WebRTC H.264 &amp; StageLink Map</h2>
+            <span class="text-[10px] text-purple-300 font-mono uppercase font-bold">Port 8765 • Pure-Rust str0m + OpenH264</span>
+          </div>
+        </div>
+        <div class="space-y-3 text-xs text-slate-300">
+          <p>Open the <strong>STAGE</strong> workspace to switch between <strong>Stage Decks</strong> and the dedicated <strong>StageLink Map</strong> (kept completely separate from physical cabling on the Signal Topology Map):</p>
+          <ol class="list-decimal list-inside space-y-1.5 text-slate-400 pl-1">
+            <li>Click <strong>Pair Stage Receiver (QR)</strong> (available in both <code>LIVE</code> and <code>STAGE</code>) and scan the QR code on any iPad, Android tablet, phone, or browser on the same local Wi-Fi.</li>
+            <li>Tap the fullscreen unlock banner on the receiver to engage the <strong>Real-Video Stay-Awake Engine</strong> (live HTML5 MediaStream video lock + W3C WakeLock) and confirm the <code>AWAKE LOCKED</code> badge.</li>
+            <li>Click <strong>Configure</strong> on any receiver slot to pick your source window or desktop, FPS (<code>20 / 30 / 60</code>), resolution (<code>540p / 720p / 1080p</code>), and Transport Mode (<strong>WebRTC Auto</strong>, <strong>WebRTC Only</strong>, or <strong>Direct Canvas WS</strong>). Changes apply immediately without re-pairing.</li>
+            <li>Switch to <strong>StageLink Map</strong> to inspect every wireless receiver with a <strong>smooth live confidence video stream</strong> right in the StageLink Inspector, alongside live glass-to-glass latency (ms) and FPS telemetry.</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Chapter 6 -->
       <section id="stage-whisper" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-amber-500/30 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 font-mono font-bold flex items-center justify-center text-sm border border-amber-500/30">05</span>
-          <div>
-            <h2 class="text-xl font-bold text-white">Stage Whisper (Silent Heads-Up Messenger)</h2>
-            <span class="text-[10px] text-amber-400 font-mono uppercase tracking-wider font-bold">Real-Time Private Cues to Pulpit Monitors</span>
-          </div>
+          <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 font-mono font-bold flex items-center justify-center text-sm border border-amber-500/30">06</span>
+          <h2 class="text-xl font-bold text-white">Stage Whisper (Silent Cues) &amp; Operator Controls</h2>
         </div>
-
-        <p class="text-xs text-slate-300 leading-relaxed">
-          Communicate critical show-day updates directly to presenters on stage without interrupting audio or requiring walkie-talkies.
-        </p>
-
         <div class="space-y-3 text-xs text-slate-300">
-          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2">
-            <strong class="text-white block">How to Send a Stage Whisper:</strong>
-            <ol class="list-decimal list-inside space-y-1.5 text-slate-400 pl-1">
-              <li>Navigate to the <strong>Stage Displays</strong> view in Xteon.</li>
-              <li>Locate the <strong>Stage Whisper</strong> messenger toolbar at the bottom of the screen.</li>
-              <li>Select your recipient: choose <strong>All Screens (Broadcast)</strong> or pick a specific screen (e.g., <em>Pulpit iPad</em> or <em>Choir Wedge</em>).</li>
-              <li>Type your message (e.g., <em>"Pastor: 2 minutes left"</em>, <em>"Wrap up for prayer"</em>, <em>"Guest speaker is ready"</em>) or click a quick preset chip.</li>
-              <li>Select the alert tone: <strong>Info (Cyan)</strong>, <strong>Warning (Amber)</strong>, or <strong>Critical (Red)</strong>.</li>
-              <li>Click <strong>Send</strong>. The banner instantly flashes across the top of the selected stage confidence screen with a high-visibility countdown timer.</li>
-            </ol>
-          </div>
+          <p>Send silent visual alerts straight to on-stage speakers or performers without interrupting live audio:</p>
+          <ul class="list-disc list-inside space-y-1.5 text-slate-400 pl-2">
+            <li>Use the unified <strong>Stage Whisper</strong> bar in <code>STAGE → Stage Decks</code> (broadcast to all receivers or target one slot) or send a quick whisper directly inside the <strong>StageLink Map Inspector</strong>.</li>
+            <li>Pick severity tones: <strong>Info (Cyan)</strong>, <strong>Warning (Amber)</strong>, or <strong>Critical (Red)</strong> with automatic expiration timers.</li>
+            <li>Use per-slot <strong>Flash</strong>, <strong>Freeze</strong>, and <strong>Blackout</strong> buttons for immediate live stage safety.</li>
+          </ul>
         </div>
       </section>
 
-      <!-- Section 6: Mobile Companion Screen Tester -->
+      <!-- Chapter 7 -->
       <section id="mobile-tester" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">06</span>
-          <div>
-            <h2 class="text-xl font-bold text-white">Mobile Companion (Walk-the-Room Screen Tester)</h2>
-            <span class="text-[10px] text-slate-400 font-mono uppercase tracking-wider">Dedicated Field Port 8766</span>
-          </div>
-        </div>
-
-        <p class="text-xs text-slate-300 leading-relaxed">
-          Test and verify every physical TV, projector, and video wall while walking around your auditorium or arena floor:
-        </p>
-
-        <div class="space-y-3 text-xs text-slate-300">
-          <ul class="list-disc list-inside space-y-1.5 text-slate-400 pl-1">
-            <li><strong>Dedicated Port 8766:</strong> Operates on a dedicated port separate from StageLink confidence streaming (`8765`), avoiding network contention.</li>
-            <li><strong>Walk-the-Room Test Flash:</strong> Tap <strong>"⚡ Test Flash"</strong> next to any detected screen on your phone to pop an unmistakable high-contrast identification card on that physical monitor.</li>
-            <li><strong>Hardware Telemetry at a Glance:</strong> View native resolution, refresh rate, and port type (HDMI, DisplayPort, USB-C) for every connected display directly on your mobile device.</li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- Section 7: Display Convergence -->
-      <section id="display-convergence" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
-        <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
           <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">07</span>
-          <h2 class="text-xl font-bold text-white">Physical Display Discovery & Live Convergence</h2>
+          <h2 class="text-xl font-bold text-white">Mobile Companion Walk-the-Room Screen Tester (Port 8766)</h2>
         </div>
-        <div class="space-y-3 text-xs text-slate-300">
-          <p>
-            When operating in <strong>Live Map Mode</strong>, Xteon queries the operating system kernel to detect real physical displays plugged into your GPU outputs.
-          </p>
-          <ul class="list-disc list-inside space-y-1 text-slate-400 pl-2">
-            <li><strong>Auto-Reconciliation:</strong> Matches planned canvas nodes against physically plugged displays based on resolution, refresh rate, and display name.</li>
-            <li><strong>Mirroring Detection:</strong> Automatically flags accidental display mirroring (when an external projector shares 0,0 origin coordinates with the host laptop).</li>
-            <li><strong>Flash Display:</strong> Click the flash icon to flash a full-screen identification pattern on an external screen, confirming physical cable identity on stage.</li>
-          </ul>
-        </div>
+        <p class="text-xs text-slate-300">
+          Click <strong>Mobile Tester</strong> in the top navigation bar to open the dedicated Port <code>8766</code> QR code (completely separate from StageLink Port <code>8765</code>). Walk the venue floor with your phone and tap <strong>Flash</strong> next to any physical screen to verify cable runs and display assignments on the spot.
+        </p>
       </section>
 
-      <!-- Section 8: Camera Ingest -->
+      <!-- Chapter 8 -->
       <section id="camera-ingest" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
           <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">08</span>
-          <h2 class="text-xl font-bold text-white">Live Camera Ingest & Multi-View Monitoring</h2>
+          <h2 class="text-xl font-bold text-white">Camera Ingest &amp; Sensor Standby Privacy</h2>
         </div>
-        <div class="space-y-3 text-xs text-slate-300">
-          <p>
-            Open the <strong>Camera Ingest Drawer</strong> from the top toolbar to monitor live stage video feeds inside Xteon:
-          </p>
-          <ul class="list-disc list-inside space-y-1.5 text-slate-400 pl-2">
-            <li><strong>Automatic Device Classification:</strong> Automatically sorts feeds into <em>External Pro</em> (HDMI/SDI capture cards like Elgato Cam Link, Blackmagic DeckLink), <em>Wireless Stage Cams</em> (Iriun 4K phone cams), and <em>Internal Webcams</em>.</li>
-            <li><strong>Privacy Standby Mode:</strong> Built-in webcams and virtual drivers remain in standby with zero sensor activation until explicitly engaged.</li>
-            <li><strong>Multi-View Grid:</strong> Monitor live frame previews, freeze incoming frames for inspection, and customize stage camera labels.</li>
-          </ul>
-        </div>
+        <p class="text-xs text-slate-300">
+          Open <strong>Cameras</strong> in the Live toolbar to manage USB/HDMI/SDI capture cards (Elgato, Blackmagic, Magewell, AVerMedia) and wireless phone cameras (Iriun, Camo, DroidCam). Internal laptop webcams and virtual bridges default to <strong>Hidden / Sensor Standby</strong> so hardware privacy LEDs never turn on accidentally at FOH.
+        </p>
       </section>
 
-      <!-- Section 9: Label Exporter -->
-      <section id="label-exporter" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
+      <!-- Chapter 9 -->
+      <section id="exports-labels" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
           <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">09</span>
-          <h2 class="text-xl font-bold text-white">Industrial Cable Label Printer Exporter (Brother & Brady)</h2>
+          <h2 class="text-xl font-bold text-white">Native Save-As, Cable Labels, Patch PDFs &amp; Blueprints</h2>
         </div>
         <div class="space-y-3 text-xs text-slate-300">
-          <p>
-            Eliminate hand-written tape labels during load-in. Export formatted CSV label data directly into industrial label software:
-          </p>
-          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2">
-            <strong class="text-white block">Step-by-Step Label Printing Workflow:</strong>
-            <ol class="list-decimal list-inside space-y-1 text-slate-400">
-              <li>In the top navbar, click <strong>File</strong> → <strong>Export Outputs</strong> → <strong>Cable Labels (P-Touch/Brady CSV)</strong>.</li>
-              <li>A standardized RFC 4180 CSV file is downloaded to your machine.</li>
-              <li>Open <strong>Brother P-Touch Editor</strong> or <strong>Brady Workstation</strong>.</li>
-              <li>Choose <strong>File → Database → Connect</strong> and select the downloaded CSV.</li>
-              <li>Map the CSV fields: <code>Cable ID</code>, <code>Source Device</code>, <code>Target Device</code>, <code>Wire Color</code>, and <code>Length</code> to your wrap-around cable label template.</li>
-              <li>Print your entire show run-list in seconds!</li>
-            </ol>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 10: Vector Blueprint -->
-      <section id="vector-blueprint" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
-        <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">10</span>
-          <h2 class="text-xl font-bold text-white">Printable 11x17 Tabloid & A3 Vector Blueprint Schematic</h2>
-        </div>
-        <div class="space-y-3 text-xs text-slate-300">
-          <p>
-            Provide stage crew and Front-of-House leads with a crisp, physical vector schematic:
-          </p>
-          <ul class="list-disc list-inside space-y-1 text-slate-400 pl-2">
-            <li>Click <strong>File</strong> → <strong>Export Outputs</strong> → <strong>Print FOH Blueprint (Tabloid/A3)</strong>.</li>
-            <li>A full-screen print preview modal appears containing:
-              <ul class="list-circle list-inside pl-4 mt-1 space-y-0.5 text-slate-400">
-                <li>• Scalable vector SVG schematic diagram</li>
-                <li>• Bill of Materials (BOM) hardware inventory table</li>
-                <li>• Cable pull run-list with lengths and connector standards</li>
-                <li>• Embedded ANSI E1.21 entertainment rigging safety disclaimer</li>
-              </ul>
-            </li>
-            <li>Click <strong>Print / Save as PDF</strong> and select 11x17" Tabloid or A3 paper size in your print dialog.</li>
+          <p>Click <strong>File</strong> in the top-left navbar to save or export with native OS folder pickers and clean project-stamped filenames (plus a 1-click <strong>Show in Folder</strong> toast):</p>
+          <ul class="list-disc list-inside space-y-1.5 text-slate-400 pl-2">
+            <li><strong>Save / Save As (<code>.xteon</code>):</strong> First save prompts for your exact destination folder; subsequent <code>Ctrl+S</code> updates the same file cleanly.</li>
+            <li><strong>Cable Pull List CSV &amp; Brother/Brady Cable Labels CSV:</strong> RFC 4180 compliant with custom cable tags and human-readable port labels.</li>
+            <li><strong>Stage Patch Sheet PDF &amp; Equipment BOM PDF:</strong> Crisp crew-ready multi-page reports.</li>
+            <li><strong>Schematic Diagram PNG &amp; Printable FOH Blueprint (Tabloid/A3):</strong> High-resolution schematic capture with title block, BOM, patch table, and embedded site reference photos.</li>
           </ul>
         </div>
       </section>
 
-      <!-- Section 11: Acoustic Delay Physics -->
+      <!-- Chapter 10 -->
       <section id="acoustic-delay" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">11</span>
+          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">10</span>
           <h2 class="text-xl font-bold text-white">Acoustic Audio-to-Video Delay Calculator</h2>
         </div>
-        <div class="space-y-3 text-xs text-slate-300">
-          <p>
-            Align live Front-of-House sound waves with video screen photons:
-          </p>
-          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2">
-            <strong class="text-white block">Operating Procedure:</strong>
-            <ol class="list-decimal list-inside space-y-1 text-slate-400">
-              <li>Click the <strong>Audio Delay (⏱️)</strong> button on the primary toolbar.</li>
-              <li>Input the <strong>Ambient Venue Temperature</strong> in °C or °F (sound travels faster in warmer air).</li>
-              <li>Input the <strong>FOH / Audience Distance</strong> from the main PA speakers (in meters or feet).</li>
-              <li>Set the <strong>Video Processing Latency</strong> (typically 2 to 3 frames of switcher and processor delay).</li>
-              <li>Select your project frame rate (e.g., <strong>59.94 fps</strong> or <strong>60 fps</strong>).</li>
-              <li>Read the <strong>Recommended Console Matrix Delay (ms)</strong> and enter that exact value into your audio console's matrix outputs.</li>
-            </ol>
-          </div>
-        </div>
+        <p class="text-xs text-slate-300">
+          Open <strong>Tools → Acoustic Delay Calculator</strong>, enter your venue temperature (°C or °F), distance from PA speakers (meters or feet), switcher frame delay, and frame rate (e.g. 59.94 / 60 fps) to get the exact millisecond console matrix delay for ITU-R BT.1359 lip-sync alignment.
+        </p>
       </section>
 
-      <!-- Section 12: Show Shields -->
+      <!-- Chapter 11 -->
       <section id="show-shields" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">12</span>
-          <h2 class="text-xl font-bold text-white">Show Shields, Anti-Dimming & Flight Recorder</h2>
+          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">11</span>
+          <h2 class="text-xl font-bold text-white">Show-Day Safety Shields, LAN mDNS &amp; Companion Control</h2>
         </div>
-        <div class="space-y-3 text-xs text-slate-300">
-          <p>
-            Access these mission-critical guards inside the <strong>Settings Modal</strong>:
-          </p>
-          <div class="grid sm:grid-cols-2 gap-3">
-            <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
-              <strong class="text-cyan-400 block mb-1">Caffeine Keep-Awake Shield:</strong>
-              <p class="text-slate-400">Prevents the operating system from entering sleep mode or activating screen savers during live rehearsals and shows.</p>
-            </div>
-            <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
-              <strong class="text-cyan-400 block mb-1">Anti-Dimming Heartbeat:</strong>
-              <p class="text-slate-400">Emits an imperceptible 1-pixel micro-toggle beacon every 20 seconds to defeat Samsung and LG Eco Sensors on static keynote slides.</p>
-            </div>
-            <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
-              <strong class="text-cyan-400 block mb-1">Audio Level Guard:</strong>
-              <p class="text-slate-400">Monitors system WASAPI loopback audio and immediately warns you if an active presenter microphone drops silent.</p>
-            </div>
-            <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
-              <strong class="text-cyan-400 block mb-1">Blackbox Flight Recorder:</strong>
-              <p class="text-slate-400">Maintains a timestamped audit trail of all display connects, disconnects, resolution shifts, and audio anomalies.</p>
-            </div>
+        <div class="grid sm:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+            <strong class="text-cyan-400 block mb-1">Caffeine Keep-Awake &amp; Mirroring Guard</strong>
+            <p class="text-slate-400">Uses native Windows <code>SetThreadExecutionState</code> to prevent laptop display sleep during live shows and alerts immediately if outputs are cloned instead of extended.</p>
+          </div>
+          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+            <strong class="text-sky-400 block mb-1">LAN AV mDNS Discovery</strong>
+            <p class="text-slate-400">Click <strong>LAN AV</strong> in the Live toolbar to scan your local subnet for NDI, Dante, AirPlay, OSC, and Companion devices with zero plugins, and add discovered gear to your Plan in 1 click.</p>
+          </div>
+          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+            <strong class="text-amber-400 block mb-1">Anti-Dimming Heartbeat &amp; Flight Recorder</strong>
+            <p class="text-slate-400">Defeats Smart TV Eco dimming on static slides and logs every display hotplug, resolution change, and safety trigger under <strong>Tools → Flight Recorder Logs</strong>.</p>
+          </div>
+          <div class="p-3 bg-slate-950/60 rounded-xl border border-slate-800">
+            <strong class="text-emerald-400 block mb-1">Bitfocus Companion &amp; Stream Deck</strong>
+            <p class="text-slate-400">Local HTTP/WebSocket control hub on Port <code>8765</code> secured with live PIN or QR session tokens (configure inside <strong>Settings → Privacy &amp; StageLink</strong>).</p>
           </div>
         </div>
       </section>
 
-      <!-- Section 13: Protocols -->
-      <section id="protocols" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
+      <!-- Chapter 12 -->
+      <section id="auto-updater" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
         <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">13</span>
-          <h2 class="text-xl font-bold text-white">Hardware Protocols: Companion, OSC, ProPresenter & OBS</h2>
+          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">12</span>
+          <h2 class="text-xl font-bold text-white">Signed In-App Auto-Updater &amp; Offline Venue Behavior</h2>
         </div>
-        <div class="space-y-3 text-xs text-slate-300">
-          <p>
-            Connect Xteon to your venue's hardware control surfaces in <strong>Settings → Integrations</strong>:
-          </p>
-          <ul class="list-disc list-inside space-y-1.5 text-slate-400 pl-2">
-            <li><strong>Bitfocus Companion & Stream Deck (Port 8765):</strong> Connect your Stream Deck via WebSocket to trigger blackout modes, recall layout presets, and view live display tallies on LCD keys.</li>
-            <li><strong>Open Sound Control (OSC Port 8000 UDP):</strong> Listen for incoming cue strings from QLab, Resolume Arena, or lighting consoles (grandMA3).</li>
-            <li><strong>ProPresenter 7 Sync (Port 1025 REST):</strong> Automatically detect active Stage Screens and Audience Displays configured inside ProPresenter.</li>
-            <li><strong>OBS Studio & vMix (Ports 4455 / 8099):</strong> Bridge virtual camera sources and verify program feed health.</li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- Section 14: Templates -->
-      <section id="templates" class="bg-slate-900/40 p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-4">
-        <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-          <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-400 font-mono font-bold flex items-center justify-center text-sm border border-cyan-500/30">14</span>
-          <h2 class="text-xl font-bold text-white">Project File Management & Industry Starter Templates</h2>
-        </div>
-        <div class="space-y-3 text-xs text-slate-300">
-          <p>
-            Save, reload, and share your work using standard local files:
-          </p>
-          <ul class="list-disc list-inside space-y-1 text-slate-400 pl-2">
-            <li><strong>Save Project (Ctrl+S):</strong> Saves your schematic canvas, node positions, port custom names, and wire lengths into a portable <code class="mono text-cyan-300">.xteon</code> JSON project file.</li>
-            <li><strong>Starter Templates:</strong> Click <strong>File → Industry Templates</strong> to load pre-engineered reference topologies:
-              <ul class="list-circle list-inside pl-4 mt-1 space-y-0.5 text-slate-400">
-                <li>• <em>Corporate Keynote & Breakout Rig</em> (Laptop ingest, switcher, primary LED wall & DSM confidence monitor)</li>
-                <li>• <em>House of Worship Multi-Screen Setup</em> (ProPresenter, stage confidence monitors, broadcast livestream branch)</li>
-                <li>• <em>Arena Concert & Festival Video Rig</em> (Disguise media server, 12G-SDI routing, Brompton LED wall processing)</li>
-              </ul>
-            </li>
-          </ul>
-        </div>
+        <p class="text-xs text-slate-300">
+          Open <strong>Tools → Check for Updates</strong> to check GitHub Releases for newer versions. When a signed update is available, Xteon downloads the release in-app with a live progress bar, verifies its cryptographic Ed25519 signature before installing, and prompts <strong>Relaunch Now</strong> (with an automatic OS/architecture-aware direct installer fallback if needed). On air-gapped venue networks with no internet, Xteon honestly reports an offline status and lets you keep working uninterrupted.
+        </p>
       </section>
 
     </main>
@@ -491,6 +317,7 @@
       </div>
       <div class="mt-2 sm:mt-0 flex gap-4">
         <a href="/" class="hover:text-cyan-400">Home</a>
+        <a href="/demo" class="hover:text-cyan-400">Live Demo</a>
         <a href="/cheat-sheets" class="hover:text-cyan-400">Cheat Sheets</a>
         <a href="/eula" class="hover:text-cyan-400">EULA</a>
         <a href="/privacy" class="hover:text-cyan-400">Privacy</a>
@@ -502,15 +329,14 @@
   <script>
     (function() {
       var GITHUB_REPO = 'patrickudo2004/xteon';
-      var CACHE_KEY = 'xteon_latest_release';
+      var CACHE_KEY = 'xteon_latest_release_v2';
       var CACHE_TTL = 10 * 60 * 1000;
 
       function applyRelease(data) {
         if (!data || !data.tag_name) return;
-        var version = data.tag_name;
         var versionElements = document.querySelectorAll('[data-latest-version]');
         for (var i = 0; i < versionElements.length; i++) {
-          versionElements[i].textContent = version;
+          versionElements[i].textContent = data.tag_name;
         }
       }
 
@@ -536,9 +362,7 @@
             localStorage.setItem(CACHE_KEY, JSON.stringify({ time: Date.now(), data: data }));
           } catch (e) {}
         })
-        .catch(function(err) {
-          console.debug('Release sync note:', err.message);
-        });
+        .catch(function() {});
     })();
   </script>
 </body>

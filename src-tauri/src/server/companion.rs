@@ -1,7 +1,7 @@
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        Path, Query, State,
+        ConnectInfo, Path, Query, State,
     },
     http::{HeaderMap, StatusCode},
     response::{Html, IntoResponse, Json, Redirect},
@@ -23,9 +23,13 @@ use super::stagelink::{
     allocate_slot_for_client, allocate_slot_for_new_client, broadcast_stage_whisper, clear_all_stage_whispers,
     clear_stage_whisper, ensure_default_slot_exists, ensure_slot_worker_running,
     get_security_config, get_slot_runtime, get_total_live_client_count, list_stage_slots,
-    record_companion_heartbeat, remove_stage_slot, send_stage_whisper, set_slot_blackout,
-    set_slot_freeze, trigger_slot_flash, upsert_stage_slot, verify_access_key_or_pin,
-    CreateOrUpdateSlotInput, SlotRuntime, StageBroadcastPacket,
+    now_epoch_ms, record_companion_heartbeat, record_receiver_telemetry_for_runtime,
+    remove_stage_slot, send_stage_whisper, set_slot_blackout, set_slot_freeze, trigger_slot_flash,
+    upsert_stage_slot, verify_access_key_or_pin, CreateOrUpdateSlotInput, SlotRuntime,
+    StageBroadcastPacket,
+};
+use super::webrtc_h264::{
+    accept_answer_and_spawn_peer, create_server_offer, WebRtcPendingPeer,
 };
 use super::web_views::{render_companion_director_html, render_screen_tester_html, render_stage_receiver_html};
 
@@ -205,7 +209,7 @@ async fn api_tester_status() -> impl IntoResponse {
 }
 
 async fn api_displays_tester() -> impl IntoResponse {
-    let displays = crate::display::windows_capture::enumerate_real_windows_displays();
+    let displays = get_synced_displays();
     Json(displays)
 }
 
@@ -215,19 +219,19 @@ async fn api_flash_tester(
 ) -> impl IntoResponse {
     println!("⚡ [Mobile Screen Tester 8766] Flashing display: {}", id);
     if let Some(ref app_handle) = state.app_handle {
-        let displays = crate::display::windows_capture::enumerate_real_windows_displays();
+        let displays = get_synced_displays();
         if let Some(target) = displays.iter().find(|d| d.id == id || d.os_index.to_string() == id) {
-            if let Some(ref bounds) = target.bounds {
-                let display_title = format!("{} ({}x{})", target.custom_alias, target.width, target.height);
-                let _ = crate::trigger_flash_native(
-                    app_handle.clone(),
-                    display_title,
-                    bounds.x,
-                    bounds.y,
-                    bounds.width,
-                    bounds.height,
-                );
-            }
+            let bx = target.bounds_x.unwrap_or(0);
+            let by = target.bounds_y.unwrap_or(0);
+            let display_title = format!("{} ({}x{})", target.custom_alias, target.width, target.height);
+            let _ = crate::trigger_flash_native(
+                app_handle.clone(),
+                display_title,
+                bx,
+                by,
+                target.width,
+                target.height,
+            );
         }
     }
     (StatusCode::OK, format!("Flashed {}", id))
@@ -267,7 +271,11 @@ pub async fn start_companion_server_with_handle(app_handle: tauri::AppHandle) {
             get_preferred_lan_ip(),
             stage_port
         );
-        let _ = axum::serve(listener, app).await;
+        let _ = axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        )
+        .await;
         SERVER_BOUND_OK.store(false, Ordering::SeqCst);
     }
 }
@@ -291,20 +299,52 @@ async fn serve_mobile_ui() -> Html<&'static str> {
     Html(render_companion_director_html())
 }
 
-async fn serve_stage_gateway(Query(params): Query<HashMap<String, String>>) -> impl IntoResponse {
-    let key = params.get("key").cloned().unwrap_or_default();
-    let key_attr = if key.is_empty() { "".to_string() } else { key };
-    let html = format!(
-        r#"<!DOCTYPE html>
+fn sanitize_query_token(raw: &str) -> String {
+    raw.chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(128)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sanitize_query_token_blocks_xss_and_crlf() {
+        assert_eq!(sanitize_query_token("xt_abc-123"), "xt_abc-123");
+        assert_eq!(sanitize_query_token("\";alert(1);//\r\nX-Injected: 1"), "alert1X-Injected1");
+        assert_eq!(sanitize_query_token("stage-1\r\nLocation: evil"), "stage-1Locationevil");
+    }
+
+    #[test]
+    fn test_authorize_foh_preview_requires_loopback_and_session_token() {
+        let sec = get_security_config();
+        let loopback_v4: std::net::IpAddr = "127.0.0.1".parse().unwrap();
+        let loopback_v6: std::net::IpAddr = "::1".parse().unwrap();
+        let remote_lan: std::net::IpAddr = "192.168.1.42".parse().unwrap();
+
+        assert!(authorize_foh_preview(loopback_v4, &sec.session_token));
+        assert!(authorize_foh_preview(loopback_v6, &sec.session_token));
+        assert!(!authorize_foh_preview(remote_lan, &sec.session_token), "Remote LAN must never use foh_preview");
+        assert!(!authorize_foh_preview(loopback_v4, &sec.active_pin), "PIN alone must not grant foh_preview");
+        assert!(!authorize_foh_preview(loopback_v4, ""), "Empty key must not grant foh_preview");
+    }
+}
+
+async fn serve_stage_gateway() -> impl IntoResponse {
+    // C1 FIX: Zero server-side string interpolation of query params into JS (prevents reflected XSS).
+    // Browser JS reads `window.location.search` directly and safely carries `key` forward via URLSearchParams.
+    let html = r#"<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Connecting to Xteon Stage...</title>
   <style>
-    body {{ background: #0b0f19; color: #38bdf8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }}
-    .spinner {{ width: 36px; height: 36px; border: 3px solid rgba(56, 189, 248, 0.2); border-top-color: #38bdf8; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }}
-    @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
+    body { background: #0b0f19; color: #38bdf8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+    .spinner { width: 36px; height: 36px; border: 3px solid rgba(56, 189, 248, 0.2); border-top-color: #38bdf8; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
@@ -312,20 +352,17 @@ async fn serve_stage_gateway(Query(params): Query<HashMap<String, String>>) -> i
   <div style="font-size:14px;font-weight:700;">Connecting Stage Receiver...</div>
   <script>
     let cid = '';
-    try {{ cid = localStorage.getItem('xteon_stage_cid') || ''; }} catch (e) {{}}
-    if (!cid) {{
+    try { cid = localStorage.getItem('xteon_stage_cid') || ''; } catch (e) {}
+    if (!cid) {
       cid = 'dev-' + Math.random().toString(36).substring(2, 9);
-      try {{ localStorage.setItem('xteon_stage_cid', cid); }} catch (e) {{}}
-    }}
+      try { localStorage.setItem('xteon_stage_cid', cid); } catch (e) {}
+    }
     const q = new URLSearchParams(window.location.search);
     q.set('cid', cid);
-    const key = "{key_attr}";
-    if (key && !q.has('key')) {{ q.set('key', key); }}
     window.location.replace('/stage/join?' + q.toString());
   </script>
 </body>
-</html>"#
-    );
+</html>"#;
     Html(html)
 }
 
@@ -333,35 +370,49 @@ async fn serve_stage_default_ui(
     headers: HeaderMap,
     Query(params): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
-    let cid = params.get("cid").map(|s| s.as_str());
+    let clean_cid = params
+        .get("cid")
+        .map(|s| sanitize_query_token(s))
+        .filter(|s| !s.is_empty());
+    let clean_key = params
+        .get("key")
+        .map(|s| sanitize_query_token(s))
+        .filter(|s| !s.is_empty());
     let user_agent = headers.get("user-agent").and_then(|h| h.to_str().ok());
-    let slot_id = allocate_slot_for_client(cid, user_agent);
+    let slot_id = sanitize_query_token(&allocate_slot_for_client(clean_cid.as_deref(), user_agent));
+    let safe_slot = if slot_id.is_empty() {
+        "stage-1".to_string()
+    } else {
+        slot_id
+    };
     let mut q_parts = Vec::new();
-    if let Some(key) = params.get("key") {
-        q_parts.push(format!("key={}", key));
+    if let Some(key) = clean_key {
+        q_parts.push(format!("key={key}"));
     }
-    if let Some(c) = cid {
-        q_parts.push(format!("cid={}", c));
+    if let Some(c) = clean_cid {
+        q_parts.push(format!("cid={c}"));
     }
     let q_str = if q_parts.is_empty() {
-        "".to_string()
+        String::new()
     } else {
         format!("?{}", q_parts.join("&"))
     };
-    Redirect::temporary(&format!("/stage/{}{}", slot_id, q_str))
+    Redirect::temporary(&format!("/stage/{safe_slot}{q_str}"))
 }
 
 async fn serve_stage_fallback_route(
     Path(slot_id): Path<String>,
     Query(params): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
-    if slot_id.starts_with("stage") {
-        let q_str = if let Some(key) = params.get("key") {
-            format!("?key={}", key)
-        } else {
-            "".to_string()
-        };
-        Redirect::temporary(&format!("/stage/{}{}", slot_id, q_str)).into_response()
+    let safe_slot = sanitize_query_token(&slot_id);
+    if safe_slot.starts_with("stage") {
+        let q_str = params
+            .get("key")
+            .map(|k| sanitize_query_token(k))
+            .filter(|k| !k.is_empty())
+            .map(|k| format!("?key={k}"))
+            .unwrap_or_default();
+        Redirect::temporary(&format!("/stage/{safe_slot}{q_str}")).into_response()
     } else {
         StatusCode::NOT_FOUND.into_response()
     }
@@ -372,21 +423,12 @@ async fn serve_stage_ui(Path(slot_id): Path<String>) -> Html<String> {
 }
 
 async fn ws_stage_default_handler(
+    ConnectInfo(peer_addr): ConnectInfo<std::net::SocketAddr>,
     headers: HeaderMap,
-    params: Query<HashMap<String, String>>,
-    ws: WebSocketUpgrade,
-) -> impl IntoResponse {
-    let cid = params.get("cid").map(|s| s.as_str());
-    let user_agent = headers.get("user-agent").and_then(|h| h.to_str().ok());
-    let slot_id = allocate_slot_for_client(cid, user_agent);
-    ws_stage_handler(Path(slot_id), params, ws).await
-}
-
-async fn ws_stage_handler(
-    Path(slot_id): Path<String>,
     Query(params): Query<HashMap<String, String>>,
     ws: WebSocketUpgrade,
 ) -> impl IntoResponse {
+    // H1 FIX: Authenticate BEFORE allocating any StageLink slot, and disallow foh_preview on the auto-allocating route
     let key = params.get("key").map(|s| s.as_str()).unwrap_or("");
     if !verify_access_key_or_pin(key) {
         return (
@@ -395,26 +437,128 @@ async fn ws_stage_handler(
         )
             .into_response();
     }
+    let _ = peer_addr;
+    let cid = params.get("cid").map(|s| s.as_str());
+    let user_agent = headers.get("user-agent").and_then(|h| h.to_str().ok());
+    let slot_id = allocate_slot_for_client(cid, user_agent);
+    let cid_owned = params.get("cid").cloned().unwrap_or_else(|| "guest".to_string());
+    ws.on_upgrade(move |socket| handle_stage_ws(socket, slot_id, cid_owned, false))
+        .into_response()
+}
+
+fn authorize_foh_preview(peer_ip: std::net::IpAddr, key: &str) -> bool {
+    let sec = get_security_config();
+    peer_ip.is_loopback() && !sec.session_token.is_empty() && key == sec.session_token
+}
+
+async fn ws_stage_handler(
+    ConnectInfo(peer_addr): ConnectInfo<std::net::SocketAddr>,
+    Path(slot_id): Path<String>,
+    Query(params): Query<HashMap<String, String>>,
+    ws: WebSocketUpgrade,
+) -> impl IntoResponse {
+    let key = params.get("key").map(|s| s.as_str()).unwrap_or("");
+    let requested_foh_preview = params.get("mode").map(|s| s == "foh_preview").unwrap_or(false);
+    if requested_foh_preview {
+        // H1 FIX: FOH observer mode is strictly restricted to loopback + host session_token
+        // so remote LAN devices can never stealth-watch feeds with 0 reported clients.
+        if !authorize_foh_preview(peer_addr.ip(), key) {
+            return (
+                StatusCode::FORBIDDEN,
+                "FOH preview mode requires loopback connection and host session token",
+            )
+                .into_response();
+        }
+    } else if !verify_access_key_or_pin(key) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            "PIN or QR Session Key required",
+        )
+            .into_response();
+    }
     let cid = params.get("cid").cloned().unwrap_or_else(|| "guest".to_string());
-    ws.on_upgrade(move |socket| handle_stage_ws(socket, slot_id, cid))
+    ws.on_upgrade(move |socket| handle_stage_ws(socket, slot_id, cid, requested_foh_preview))
         .into_response()
 }
 
 struct SubscriberGuard(Arc<SlotRuntime>);
 impl Drop for SubscriberGuard {
     fn drop(&mut self) {
-        self.0.subscriber_count.fetch_sub(1, Ordering::SeqCst);
+        let prev = self.0.subscriber_count.fetch_sub(1, Ordering::SeqCst);
+        let remaining = prev.saturating_sub(1);
         if let Ok(mut s) = self.0.slot.lock() {
-            s.connected_clients = self.0.subscriber_count.load(Ordering::Relaxed);
+            s.connected_clients = remaining;
+            if remaining == 0 && self.0.webrtc_peer_count.load(Ordering::Relaxed) == 0 {
+                // H6 FIX: Clear remote telemetry immediately even if an FOH preview observer keeps the worker alive
+                s.active_transport = "STANDBY".to_string();
+                s.rx_fps = 0;
+                s.glass_latency_ms = 0;
+            }
         }
     }
 }
 
-async fn handle_stage_ws(mut socket: WebSocket, slot_id: String, cid: String) {
+struct PreviewObserverGuard(Arc<SlotRuntime>);
+impl Drop for PreviewObserverGuard {
+    fn drop(&mut self) {
+        self.0.preview_observer_count.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+struct WsCanvasConsumerGuard {
+    rt: Arc<SlotRuntime>,
+    active: bool,
+}
+impl WsCanvasConsumerGuard {
+    fn new(rt: Arc<SlotRuntime>) -> Self {
+        rt.ws_canvas_consumer_count.fetch_add(1, Ordering::SeqCst);
+        Self { rt, active: true }
+    }
+    fn set_active(&mut self, want_active: bool) {
+        if self.active == want_active {
+            return;
+        }
+        if want_active {
+            self.rt.ws_canvas_consumer_count.fetch_add(1, Ordering::SeqCst);
+        } else {
+            self.rt.ws_canvas_consumer_count.fetch_sub(1, Ordering::SeqCst);
+        }
+        self.active = want_active;
+    }
+}
+impl Drop for WsCanvasConsumerGuard {
+    fn drop(&mut self) {
+        if self.active {
+            self.rt.ws_canvas_consumer_count.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+}
+
+struct WebRtcShutdownGuard(Option<tokio::sync::watch::Sender<bool>>);
+impl WebRtcShutdownGuard {
+    fn replace(&mut self, next: tokio::sync::watch::Sender<bool>) {
+        if let Some(prev) = self.0.take() {
+            let _ = prev.send(true);
+        }
+        self.0 = Some(next);
+    }
+    fn stop(&mut self) {
+        if let Some(prev) = self.0.take() {
+            let _ = prev.send(true);
+        }
+    }
+}
+impl Drop for WebRtcShutdownGuard {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+async fn handle_stage_ws(mut socket: WebSocket, slot_id: String, cid: String, is_foh_preview: bool) {
     let rt = match get_slot_runtime(&slot_id) {
         Some(rt) => rt,
         None => {
-            if slot_id == "stage" || slot_id == "stage-default" {
+            if !is_foh_preview && (slot_id == "stage" || slot_id == "stage-default") {
                 let candidate = allocate_slot_for_new_client();
                 get_slot_runtime(&candidate).unwrap_or_else(|| ensure_default_slot_exists())
             } else {
@@ -428,13 +572,32 @@ async fn handle_stage_ws(mut socket: WebSocket, slot_id: String, cid: String) {
             }
         }
     };
-    rt.subscriber_count.fetch_add(1, Ordering::SeqCst);
-    if let Ok(mut s) = rt.slot.lock() {
-        s.connected_clients = rt.subscriber_count.load(Ordering::Relaxed);
-    }
-    let _sub_guard = SubscriberGuard(rt.clone());
+
+    // FOH local inspector preview uses PreviewObserverGuard so it wakes up the capture loop
+    // without inflating remote `connected_clients` counts OR forcing full-res 60 FPS JPEG dual-encoding
+    // alongside 1080p WebRTC H.264 (M2 FIX).
+    let (_sub_guard, _preview_guard, mut canvas_guard) = if is_foh_preview {
+        rt.preview_observer_count.fetch_add(1, Ordering::SeqCst);
+        rt.force_ws_frame.store(true, Ordering::SeqCst);
+        (None, Some(PreviewObserverGuard(rt.clone())), None)
+    } else {
+        rt.subscriber_count.fetch_add(1, Ordering::SeqCst);
+        if let Ok(mut s) = rt.slot.lock() {
+            s.connected_clients = rt.subscriber_count.load(Ordering::Relaxed);
+        }
+        (
+            Some(SubscriberGuard(rt.clone())),
+            None,
+            Some(WsCanvasConsumerGuard::new(rt.clone())),
+        )
+    };
+    let mut webrtc_shutdown = WebRtcShutdownGuard(None);
+    let mut pending_webrtc: Option<WebRtcPendingPeer> = None;
+    let mut ws_canvas_paused = false;
+
     ensure_slot_worker_running(rt.clone());
     let mut rx = rt.tx.subscribe();
+    let mut frame_rx = rt.frame_tx.subscribe();
 
     // Send initial slot state immediately, dropping MutexGuard before .await
     let initial_payload = {
@@ -456,23 +619,38 @@ async fn handle_stage_ws(mut socket: WebSocket, slot_id: String, cid: String) {
         let _ = socket.send(Message::Text(txt)).await;
     }
 
+    // Immediately send cached latest frame so receiver paints in <50ms even while WebRTC handshakes
+    let initial_frame = rt.last_frame_primary.lock().ok().and_then(|g| g.clone());
+    if let Some(bytes) = initial_frame {
+        if socket.send(Message::Binary((*bytes).clone())).await.is_err() {
+            return;
+        }
+    }
+
+    let _ = cid;
+    let mut last_client_activity = std::time::Instant::now();
+    let mut keepalive_interval = tokio::time::interval(std::time::Duration::from_secs(6));
+    keepalive_interval.tick().await;
+
     loop {
-        record_companion_heartbeat(&cid);
         tokio::select! {
+            biased;
+            // Control plane JSON packets (whisper, blackout, freeze, flash) always have priority
             packet = rx.recv() => {
                 match packet {
-                    Ok(StageBroadcastPacket::BinaryFrame(bytes)) => {
-                        if socket.send(Message::Binary((*bytes).clone())).await.is_err() {
-                            break;
-                        }
-                    }
                     Ok(StageBroadcastPacket::JsonText(txt)) => {
                         if socket.send(Message::Text(txt)).await.is_err() {
                             break;
                         }
                     }
+                    Ok(StageBroadcastPacket::BinaryFrame(bytes)) => {
+                        if !ws_canvas_paused {
+                            if socket.send(Message::Binary((*bytes).clone())).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
-                        // Drop lagged frames to keep latency under 100ms
                         continue;
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => {
@@ -480,12 +658,141 @@ async fn handle_stage_ws(mut socket: WebSocket, slot_id: String, cid: String) {
                     }
                 }
             }
+            // Data plane: latest-frame-only watch channel (automatically paused while WebRTC H.264 is active!)
+            changed = frame_rx.changed(), if !ws_canvas_paused => {
+                if changed.is_err() {
+                    break;
+                }
+                let latest = frame_rx.borrow_and_update().clone();
+                if let Some(bytes) = latest {
+                    if socket.send(Message::Binary((*bytes).clone())).await.is_err() {
+                        break;
+                    }
+                }
+            }
+            // M2 FIX: Dead-client inactivity watchdog cleans up silent disconnected tablets even in WebRTC mode
+            _ = keepalive_interval.tick() => {
+                if last_client_activity.elapsed() > std::time::Duration::from_secs(20) {
+                    break;
+                }
+                if socket.send(Message::Ping(vec![1, 2, 3, 4])).await.is_err() {
+                    break;
+                }
+            }
             client_msg = socket.recv() => {
                 match client_msg {
+                    Some(Ok(Message::Text(txt))) => {
+                        last_client_activity = std::time::Instant::now();
+                        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&txt) {
+                            match val.get("type").and_then(|v| v.as_str()) {
+                                Some("sync_ping") => {
+                                    let t0 = val.get("t0").cloned().unwrap_or(serde_json::json!(0));
+                                    let (cap_ms, enc_ms) = rt
+                                        .slot
+                                        .lock()
+                                        .map(|s| (s.capture_ms, s.encode_ms))
+                                        .unwrap_or((0, 0));
+                                    let pong = serde_json::json!({
+                                        "type": "sync_pong",
+                                        "t0": t0,
+                                        "server_ms": now_epoch_ms(),
+                                        "capture_ms": cap_ms,
+                                        "encode_ms": enc_ms,
+                                    });
+                                    if socket.send(Message::Text(pong.to_string())).await.is_err() {
+                                        break;
+                                    }
+                                }
+                                Some("webrtc_request") if !is_foh_preview => {
+                                    let allow_webrtc = rt
+                                        .slot
+                                        .lock()
+                                        .map(|s| s.transport_mode != "CANVAS_WS")
+                                        .unwrap_or(true);
+                                    if !allow_webrtc {
+                                        let msg = serde_json::json!({
+                                            "type": "webrtc_unavailable",
+                                            "reason": "Direct Canvas mode locked by FOH"
+                                        });
+                                        let _ = socket.send(Message::Text(msg.to_string())).await;
+                                        continue;
+                                    }
+                                    let host_ips: Vec<std::net::IpAddr> = list_network_interfaces()
+                                        .into_iter()
+                                        .filter_map(|iface| iface.ip.parse().ok())
+                                        .collect();
+                                    match create_server_offer(rt.clone(), host_ips).await {
+                                        Ok((offer_sdp, pending)) => {
+                                            pending_webrtc = Some(pending);
+                                            let msg = serde_json::json!({
+                                                "type": "webrtc_offer",
+                                                "sdp": offer_sdp,
+                                            });
+                                            if socket.send(Message::Text(msg.to_string())).await.is_err() {
+                                                break;
+                                            }
+                                        }
+                                        Err(err) => {
+                                            let msg = serde_json::json!({
+                                                "type": "webrtc_unavailable",
+                                                "reason": err,
+                                            });
+                                            let _ = socket.send(Message::Text(msg.to_string())).await;
+                                        }
+                                    }
+                                }
+                                Some("webrtc_answer") => {
+                                    if let (Some(pending), Some(answer_sdp)) = (
+                                        pending_webrtc.take(),
+                                        val.get("sdp").and_then(|v| v.as_str()),
+                                    ) {
+                                        let (sh_tx, sh_rx) = tokio::sync::watch::channel(false);
+                                        match accept_answer_and_spawn_peer(pending, answer_sdp, sh_rx) {
+                                            Ok(()) => {
+                                                webrtc_shutdown.replace(sh_tx);
+                                                let msg = serde_json::json!({ "type": "webrtc_ready" });
+                                                let _ = socket.send(Message::Text(msg.to_string())).await;
+                                            }
+                                            Err(err) => {
+                                                let msg = serde_json::json!({
+                                                    "type": "webrtc_unavailable",
+                                                    "reason": err,
+                                                });
+                                                let _ = socket.send(Message::Text(msg.to_string())).await;
+                                            }
+                                        }
+                                    }
+                                }
+                                Some("webrtc_active") if !is_foh_preview => {
+                                    let active = val.get("active").and_then(|v| v.as_bool()).unwrap_or(false);
+                                    ws_canvas_paused = active;
+                                    if let Some(ref mut guard) = canvas_guard {
+                                        guard.set_active(!active);
+                                    }
+                                    if !active {
+                                        webrtc_shutdown.stop();
+                                        // M5 FIX: Force an immediate Direct-Canvas WS frame WITHOUT resetting DXGI for other peers
+                                        rt.force_ws_frame.store(true, Ordering::SeqCst);
+                                    }
+                                }
+                                Some("rx_telemetry") if !is_foh_preview => {
+                                    let glass_ms = val.get("glass_ms").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+                                    let rx_fps = val.get("rx_fps").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+                                    let transport = val.get("transport").and_then(|v| v.as_str()).unwrap_or("WS_CANVAS");
+                                    record_receiver_telemetry_for_runtime(&rt, glass_ms, rx_fps, transport);
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
                     Some(Ok(Message::Ping(p))) => {
+                        last_client_activity = std::time::Instant::now();
                         if socket.send(Message::Pong(p)).await.is_err() {
                             break;
                         }
+                    }
+                    Some(Ok(Message::Pong(_))) => {
+                        last_client_activity = std::time::Instant::now();
                     }
                     Some(Ok(Message::Close(_))) | None | Some(Err(_)) => {
                         break;
@@ -548,9 +855,9 @@ async fn api_auth_verify(Json(body): Json<VerifyPinBody>) -> impl IntoResponse {
 
 async fn api_displays(
     Query(params): Query<HashMap<String, String>>,
-) -> Result<Json<Vec<crate::display::types::NativeDisplayInfo>>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<Vec<CompanionDisplayPayload>>, (StatusCode, Json<serde_json::Value>)> {
     check_query_auth(&params)?;
-    let displays = crate::display::windows_capture::enumerate_real_windows_displays();
+    let displays = get_synced_displays();
     Ok(Json(displays))
 }
 
@@ -562,19 +869,19 @@ async fn api_flash(
     check_query_auth(&params)?;
     println!("Mobile companion triggered flash on display: {}", id);
     if let Some(ref app_handle) = state.app_handle {
-        let displays = crate::display::windows_capture::enumerate_real_windows_displays();
+        let displays = get_synced_displays();
         if let Some(target) = displays.iter().find(|d| d.id == id || d.os_index.to_string() == id) {
-            if let Some(ref bounds) = target.bounds {
-                let display_title = format!("{} ({}x{})", target.custom_alias, target.width, target.height);
-                let _ = crate::trigger_flash_native(
-                    app_handle.clone(),
-                    display_title,
-                    bounds.x,
-                    bounds.y,
-                    bounds.width,
-                    bounds.height,
-                );
-            }
+            let bx = target.bounds_x.unwrap_or(0);
+            let by = target.bounds_y.unwrap_or(0);
+            let display_title = format!("{} ({}x{})", target.custom_alias, target.width, target.height);
+            let _ = crate::trigger_flash_native(
+                app_handle.clone(),
+                display_title,
+                bx,
+                by,
+                target.width,
+                target.height,
+            );
         }
     }
     Ok((StatusCode::OK, format!("Flashed {id}")))

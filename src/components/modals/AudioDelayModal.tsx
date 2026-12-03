@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Clock, Thermometer, Ruler, Zap, Info, Volume2, Video } from 'lucide-react';
 
 interface AudioDelayModalProps {
@@ -12,6 +12,15 @@ export const AudioDelayModal: React.FC<AudioDelayModalProps> = ({ isOpen, onClos
   const [tempCelsius, setTempCelsius] = useState<number>(20);
   const [tempMode, setTempMode] = useState<'CELSIUS' | 'FAHRENHEIT'>('CELSIUS');
   const [frameRate, setFrameRate] = useState<number>(60);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -80,6 +89,7 @@ export const AudioDelayModal: React.FC<AudioDelayModalProps> = ({ isOpen, onClos
           </div>
           <button
             onClick={onClose}
+            aria-label="Close audio delay modal"
             className="p-1.5 rounded-lg hover:bg-[var(--bg-subcard)] text-[var(--text-muted)] hover:text-white transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
@@ -231,7 +241,7 @@ export const AudioDelayModal: React.FC<AudioDelayModalProps> = ({ isOpen, onClos
                 onClick={() => applyPreset(30)}
                 className="p-2 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--bg-header)] border border-[var(--border-color)] text-left transition cursor-pointer"
               >
-                <div className="font-bold text-[11px] text-[var(--text-primary)]">Sanctuary FOH</div>
+                <div className="font-bold text-[11px] text-[var(--text-primary)]">Main Auditorium FOH</div>
                 <div className="text-[10px] text-[var(--text-muted)]">30m (98ft) • ~87ms</div>
               </button>
 

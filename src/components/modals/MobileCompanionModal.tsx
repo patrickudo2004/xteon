@@ -75,6 +75,15 @@ export const MobileCompanionModal: React.FC = () => {
     };
   }, [mobileModalOpen, testerUrl]);
 
+  useEffect(() => {
+    if (!mobileModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileModalOpen, setMobileModalOpen]);
+
   if (!mobileModalOpen) return null;
 
   const interfaces = companionStatus?.interfaces || [];
@@ -133,6 +142,7 @@ export const MobileCompanionModal: React.FC = () => {
           </div>
           <button
             onClick={() => setMobileModalOpen(false)}
+            aria-label="Close mobile companion modal"
             className="p-1.5 rounded-lg hover:bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />

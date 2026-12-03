@@ -134,7 +134,7 @@ const LiveHostNode: React.FC<{ data: any }> = ({ data }) => {
               HOST WORKSTATION & PRIMARY SCREEN
             </div>
             <div className="text-[10px] text-[var(--text-muted)] font-mono">
-              Local OS, GPU & StageLink Wireless Hub
+              Local OS, GPU Outputs &amp; Capture Ingests
             </div>
           </div>
         </div>
@@ -629,16 +629,118 @@ const LiveDownstreamDisplayNode: React.FC<{ data: any }> = ({ data }) => {
   );
 };
 
+// Custom StageLink Wireless Hub Node Component (Dedicated to STAGE -> StageLink Map)
+const LiveStageHubNode: React.FC<{ data: any }> = ({ data }) => {
+  const { openQrForStageSlot, openStageLinkModal, companionStatus } = useRigStore();
+  const stageSlots = data.stageSlots || [];
+  const totalClients = stageSlots.reduce((acc: number, s: any) => acc + (s.connected_clients || 0), 0);
+  const hostIp =
+    companionStatus?.interfaces?.find((i: any) => i.is_preferred)?.ip ||
+    companionStatus?.host ||
+    'Local LAN';
+
+  return (
+    <div className="w-96 rounded-2xl bg-[var(--bg-card)] border-2 border-[var(--badge-emerald-border)] shadow-2xl overflow-hidden font-sans text-[var(--text-primary)] select-none relative">
+      <div className="p-3.5 bg-[var(--bg-header)] border-b border-[var(--border-color)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-[var(--badge-emerald-bg)] border border-[var(--badge-emerald-border)] flex items-center justify-center text-[var(--accent-emerald)] shrink-0">
+            <Radio className="w-4 h-4 animate-pulse" />
+          </div>
+          <div className="min-w-0">
+            <div className="font-bold text-xs tracking-wide text-[var(--badge-emerald-text)] uppercase font-mono truncate">
+              STAGELINK WIRELESS HUB
+            </div>
+            <div className="text-[10px] text-[var(--text-muted)] font-mono truncate">
+              {hostIp}:8765 • Local LAN / USB Tether
+            </div>
+          </div>
+        </div>
+        <div className="px-2 py-0.5 rounded-full bg-[var(--badge-emerald-bg)] border border-[var(--badge-emerald-border)] text-[var(--badge-emerald-text)] text-[10px] font-mono font-bold shrink-0">
+          {totalClients} LIVE
+        </div>
+      </div>
+
+      <div className="p-4 space-y-3 font-mono">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              openQrForStageSlot('AUTO_STAGE');
+            }}
+            className="py-1.5 px-2.5 rounded-lg bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)] border border-[var(--badge-cyan-border)] text-[10px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>Pair Receiver QR</span>
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              openStageLinkModal(null);
+            }}
+            className="py-1.5 px-2.5 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--border-color)] text-[var(--text-primary)] border border-[var(--border-color)] text-[10px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-cyan-400" />
+            <span>New Stage Slot</span>
+          </button>
+        </div>
+
+        <div className="pt-2 border-t border-[var(--border-color)] space-y-1.5">
+          <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-bold flex items-center justify-between">
+            <span>Active Broadcast Feeds ({stageSlots.length})</span>
+            <span className="text-[var(--accent-emerald)]">WS / Video</span>
+          </div>
+
+          {stageSlots.length === 0 ? (
+            <div className="p-2.5 rounded-lg bg-[var(--bg-subcard)] border border-dashed border-[var(--border-color)] text-[10px] text-[var(--text-muted)] text-center">
+              No StageLink feeds configured yet
+            </div>
+          ) : (
+            stageSlots.map((slot: any) => (
+              <div
+                key={slot.id}
+                className="relative flex items-center justify-between bg-[var(--bg-subcard)] px-3 py-2 rounded-lg border border-[var(--border-color)] text-xs gap-2"
+              >
+                <div className="flex items-center gap-2 text-[var(--text-primary)] min-w-0">
+                  <Radio className="w-3.5 h-3.5 text-[var(--accent-emerald)] shrink-0" />
+                  <span className="font-medium text-[11px] truncate">
+                    {slot.primary_source_label || slot.name}
+                  </span>
+                </div>
+                <span className="text-[10px] text-[var(--accent-emerald)] font-bold shrink-0">
+                  {slot.live_fps || slot.target_fps} FPS
+                </span>
+
+                <Handle
+                  type="source"
+                  position={Position.Right}
+                  id={`out-stage-${slot.id}`}
+                  className="!bg-emerald-400 !border-2 !border-[var(--bg-card)] !w-3.5 !h-3.5"
+                  style={{ right: -7 }}
+                />
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const nodeTypes = {
   liveCameraNode: LiveCameraNode,
   liveHostNode: LiveHostNode,
+  liveStageHubNode: LiveStageHubNode,
   liveDisplayNode: LiveDisplayNode,
   liveStageLinkNode: LiveStageLinkNode,
   liveSplitterNode: LiveSplitterNode,
   liveDownstreamNode: LiveDownstreamDisplayNode,
 };
 
-export const LiveMapCanvas: React.FC = () => {
+interface LiveMapCanvasProps {
+  mode?: 'HARDWARE' | 'STAGELINK';
+}
+
+export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = ({ mode = 'HARDWARE' }) => {
   const {
     liveDisplays,
     liveCameras,
@@ -648,11 +750,11 @@ export const LiveMapCanvas: React.FC = () => {
     refreshStageLinkSlots,
     refreshOsWindows,
     openStageLinkModal,
+    openQrForStageSlot,
     recallStrayOsWindows,
     resetAllDisplaysToDefault,
     forkLiveRigToPlanner,
     selectLiveElement,
-    selectedLiveElement,
     liveMapInspectorDockState,
     setLiveMapInspectorDockState,
     distributionBranches,
@@ -686,10 +788,6 @@ export const LiveMapCanvas: React.FC = () => {
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
 
   useEffect(() => {
-    const primaryDisplay = liveDisplays.find((d) => d.osIndex === 1) || liveDisplays[0];
-    const externalDisplays = liveDisplays.filter((d) => d.id !== primaryDisplay?.id);
-    const visibleCameras = liveCameras.filter((c) => !c.isHidden);
-
     const positionMap: Record<string, { x: number; y: number }> = {};
     nodes.forEach((n) => {
       positionMap[n.id] = n.position;
@@ -697,6 +795,62 @@ export const LiveMapCanvas: React.FC = () => {
 
     const newNodes: Node[] = [];
     const newEdges: Edge[] = [];
+
+    if (mode === 'STAGELINK') {
+      // Dedicated StageLink Wireless Receivers Topology (STAGE -> StageLink Map)
+      const hubY = Math.max(120, stageLinkSlots.length * 95);
+      newNodes.push({
+        id: 'stagelink-hub',
+        type: 'liveStageHubNode',
+        position: positionMap['stagelink-hub'] || { x: 80, y: hubY },
+        data: { stageSlots: stageLinkSlots },
+      });
+
+      stageLinkSlots.forEach((slot, sIdx) => {
+        const stageNodeId = `stage-node-${slot.id}`;
+        const defaultY = 60 + sIdx * 250;
+        const pos = positionMap[stageNodeId] || { x: 580, y: defaultY };
+
+        newNodes.push({
+          id: stageNodeId,
+          type: 'liveStageLinkNode',
+          position: pos,
+          data: { slot },
+        });
+
+        newEdges.push({
+          id: `edge-stage-${slot.id}`,
+          source: 'stagelink-hub',
+          sourceHandle: `out-stage-${slot.id}`,
+          target: stageNodeId,
+          targetHandle: `in-stage-${slot.id}`,
+          animated: true,
+          style: {
+            stroke: slot.connected_clients > 0 ? '#10B981' : '#06B6D4',
+            strokeWidth: 2.5,
+            strokeDasharray: '6 4',
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: slot.connected_clients > 0 ? '#10B981' : '#06B6D4',
+          },
+          label: `StageLink • ${slot.source_mode} • ${slot.live_fps || slot.target_fps}FPS • ${slot.max_width}w`,
+          labelStyle: { fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'monospace', fontWeight: 600 },
+          labelBgStyle: { fill: 'var(--bg-subcard)', fillOpacity: 0.95 },
+          labelBgPadding: [6, 3] as [number, number],
+          labelBgBorderRadius: 4,
+        });
+      });
+
+      setNodes(newNodes);
+      setEdges(newEdges);
+      return;
+    }
+
+    // Dedicated Hardware Signal Topology (LIVE -> Signal Topology Map: Physical & OS-Wireless Only)
+    const primaryDisplay = liveDisplays.find((d) => d.osIndex === 1) || liveDisplays[0];
+    const externalDisplays = liveDisplays.filter((d) => d.id !== primaryDisplay?.id);
+    const visibleCameras = liveCameras.filter((c) => !c.isHidden);
 
     // 1. Camera Source Nodes (on the left)
     visibleCameras.forEach((cam, idx) => {
@@ -734,11 +888,11 @@ export const LiveMapCanvas: React.FC = () => {
       });
     });
 
-    // 2. Host PC (in the middle)
+    // 2. Host PC (in the middle — Hardware GPU I/O only, no StageLink clutter)
     const hostX = visibleCameras.length > 0 ? 460 : 100;
     const hostY = Math.max(
       120,
-      Math.max(externalDisplays.length + stageLinkSlots.length, visibleCameras.length) * 80
+      Math.max(externalDisplays.length, visibleCameras.length) * 80
     );
     const hostPosition = positionMap['host-pc'] || { x: hostX, y: hostY };
 
@@ -749,14 +903,14 @@ export const LiveMapCanvas: React.FC = () => {
       data: {
         primaryDisplay,
         externalDisplays,
-        stageSlots: stageLinkSlots,
+        stageSlots: [],
         cameras: visibleCameras,
       },
     });
 
     const sinkX = visibleCameras.length > 0 ? 940 : 580;
 
-    // 3. External Displays (on the right)
+    // 3. External Physical & OS-Wireless Displays (on the right)
     externalDisplays.forEach((disp, idx) => {
       const nodeId = `disp-node-${disp.id}`;
       const defaultY = 80 + idx * 260;
@@ -860,50 +1014,13 @@ export const LiveMapCanvas: React.FC = () => {
       }
     });
 
-    // 4. Wireless StageLink Sink Nodes (below External Displays)
-    stageLinkSlots.forEach((slot, sIdx) => {
-      const stageNodeId = `stage-node-${slot.id}`;
-      const defaultY = 80 + (externalDisplays.length + sIdx) * 260;
-      const pos = positionMap[stageNodeId] || { x: sinkX, y: defaultY };
-
-      newNodes.push({
-        id: stageNodeId,
-        type: 'liveStageLinkNode',
-        position: pos,
-        data: { slot },
-      });
-
-      newEdges.push({
-        id: `edge-stage-${slot.id}`,
-        source: 'host-pc',
-        sourceHandle: `out-stage-${slot.id}`,
-        target: stageNodeId,
-        targetHandle: `in-stage-${slot.id}`,
-        animated: true,
-        style: {
-          stroke: '#10B981',
-          strokeWidth: 2.5,
-          strokeDasharray: '6 4',
-        },
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: '#10B981',
-        },
-        label: `StageLink Wi-Fi • ${slot.source_mode} @ ${slot.target_fps}FPS`,
-        labelStyle: { fill: 'var(--text-muted)', fontSize: 10, fontFamily: 'monospace', fontWeight: 600 },
-        labelBgStyle: { fill: 'var(--bg-subcard)', fillOpacity: 0.95 },
-        labelBgPadding: [6, 3] as [number, number],
-        labelBgBorderRadius: 4,
-      });
-    });
-
     setNodes(newNodes);
     setEdges(newEdges);
-  }, [liveDisplays, liveCameras, stageLinkSlots, distributionBranches]);
+  }, [mode, liveDisplays, liveCameras, stageLinkSlots, distributionBranches]);
 
   return (
     <div className="w-full h-full flex overflow-hidden relative bg-[var(--bg-primary)]">
-      <div className="flex-1 h-full relative">
+      <div className="flex-1 min-w-0 h-full relative">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -960,101 +1077,137 @@ export const LiveMapCanvas: React.FC = () => {
           />
 
           {/* Top Responsive Control Bar Panel */}
-          <Panel position="top-left" className="m-3 max-w-[calc(100vw-2rem)]">
-            <div className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] backdrop-blur-md shadow-2xl flex flex-wrap items-center gap-2 text-xs font-mono text-[var(--text-primary)]">
-              <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-[var(--accent-emerald)] animate-pulse" />
-                <span className="font-bold text-[var(--text-primary)]">LIVE TOPOLOGY</span>
-                <span className="text-[10px] px-2 py-0.5 rounded bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)] border border-[var(--badge-cyan-border)] font-bold">
-                  {liveCameras.length} CAMS • {liveDisplays.length} SCREENS • {stageLinkSlots.length} STAGELINK
-                </span>
-              </div>
+          <Panel position="top-left" className="m-3 max-w-[calc(100%-2rem)]">
+            <div className="p-2.5 sm:p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] backdrop-blur-md shadow-2xl flex flex-wrap items-center gap-2 text-xs font-mono text-[var(--text-primary)]">
+              {mode === 'STAGELINK' ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <div className="w-2.5 h-2.5 rounded-full bg-[var(--accent-emerald)] animate-pulse" />
+                    <span className="font-bold text-[var(--text-primary)]">STAGELINK WIRELESS MAP</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-[var(--badge-emerald-bg)] text-[var(--badge-emerald-text)] border border-[var(--badge-emerald-border)] font-bold">
+                      {stageLinkSlots.length} SLOTS • {stageLinkSlots.reduce((a, s) => a + (s.connected_clients || 0), 0)} LIVE
+                    </span>
+                  </div>
 
-              <button
-                onClick={() => openStageLinkModal(null)}
-                className="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)] border border-[var(--badge-cyan-border)] font-bold transition flex items-center gap-1.5 cursor-pointer"
-                title="Add Wireless StageLink Confidence Monitor"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Wireless Stage</span>
-              </button>
+                  <button
+                    onClick={() => openQrForStageSlot('AUTO_STAGE')}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)] border border-[var(--badge-cyan-border)] font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>Pair QR</span>
+                  </button>
 
-              <button
-                onClick={async () => {
-                  const n = await recallStrayOsWindows();
-                  setRecallMsg(n > 0 ? `Recalled ${n}` : 'Stage Clean');
-                  setTimeout(() => setRecallMsg(null), 2200);
-                }}
-                className="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)] border border-[var(--badge-amber-border)] font-bold transition flex items-center gap-1.5 cursor-pointer"
-                title="Pull unpinned windows back to FOH primary screen"
-              >
-                <CornerUpLeft className="w-3.5 h-3.5" />
-                <span>{recallMsg || 'Recall Windows'}</span>
-              </button>
+                  <button
+                    onClick={() => openStageLinkModal(null)}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--border-color)] text-[var(--text-primary)] font-bold transition flex items-center gap-1.5 border border-[var(--border-color)] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>New Slot</span>
+                  </button>
 
-              <button
-                onClick={() => {
-                  refreshLiveDisplays();
-                  refreshLiveCameras();
-                  refreshOsWindows();
-                  refreshStageLinkSlots(true);
-                }}
-                className="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--border-color)] text-[var(--accent-cyan)] font-bold transition flex items-center gap-1.5 border border-[var(--border-color)] cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Rescan</span>
-              </button>
+                  <button
+                    onClick={() => {
+                      refreshStageLinkSlots(true);
+                      refreshOsWindows();
+                    }}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--border-color)] text-[var(--accent-cyan)] font-bold transition flex items-center gap-1.5 border border-[var(--border-color)] cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Refresh</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <div className="w-2.5 h-2.5 rounded-full bg-[var(--accent-cyan)] animate-pulse" />
+                    <span className="font-bold text-[var(--text-primary)]">HARDWARE SIGNAL TOPOLOGY</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-[var(--badge-cyan-bg)] text-[var(--badge-cyan-text)] border border-[var(--badge-cyan-border)] font-bold">
+                      {liveCameras.filter((c) => !c.isHidden).length} CAMS • {liveDisplays.length} DISPLAYS
+                    </span>
+                  </div>
 
-              <button
-                onClick={() => {
-                  if (window.confirm('Reset all custom stage aliases back to factory driver names?')) {
-                    resetAllDisplaysToDefault();
-                  }
-                }}
-                className="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] font-bold transition flex items-center gap-1.5 border border-[var(--border-color)] cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Aliases</span>
-              </button>
+                  <button
+                    onClick={async () => {
+                      const n = await recallStrayOsWindows();
+                      setRecallMsg(n > 0 ? `Recalled ${n}` : 'Stage Clean');
+                      setTimeout(() => setRecallMsg(null), 2200);
+                    }}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)] border border-[var(--badge-amber-border)] font-bold transition flex items-center gap-1.5 cursor-pointer"
+                    title="Pull unpinned windows back to FOH primary screen"
+                  >
+                    <CornerUpLeft className="w-3.5 h-3.5" />
+                    <span>{recallMsg || 'Recall Windows'}</span>
+                  </button>
 
-              <button
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      'Copy this live hardware setup (cameras, displays & StageLink monitors) into Planner Studio as an editable project?'
-                    )
-                  ) {
-                    forkLiveRigToPlanner();
-                  }
-                }}
-                className="min-h-[34px] px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold transition flex items-center gap-1.5 shadow-md cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Fork to Planner</span>
-              </button>
+                  <button
+                    onClick={() => {
+                      refreshLiveDisplays();
+                      refreshLiveCameras();
+                      refreshOsWindows();
+                    }}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--border-color)] text-[var(--accent-cyan)] font-bold transition flex items-center gap-1.5 border border-[var(--border-color)] cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Rescan</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      if (window.confirm('Reset all custom stage aliases back to factory driver names?')) {
+                        resetAllDisplaysToDefault();
+                      }
+                    }}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[var(--bg-subcard)] hover:bg-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] font-bold transition flex items-center gap-1.5 border border-[var(--border-color)] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Aliases</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          'Copy this live hardware setup (cameras & physical displays) into Planner Studio as an editable project?'
+                        )
+                      ) {
+                        forkLiveRigToPlanner();
+                      }
+                    }}
+                    className="min-h-[32px] px-3 py-1 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold transition flex items-center gap-1.5 shadow-md cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Fork to Planner</span>
+                  </button>
+                </>
+              )}
             </div>
           </Panel>
         </ReactFlow>
       </div>
 
-      {/* Collapsed Rail so user can re-expand LiveMapInspector */}
-      {selectedLiveElement && liveMapInspectorDockState === 'COLLAPSED' && (
-        <div className="h-full w-12 bg-[var(--bg-header)] border-l border-[var(--border-color)] flex flex-col items-center py-4 gap-3 shrink-0 z-20">
+      {/* Collapsed Rail so user can re-expand Right Inspector */}
+      {liveMapInspectorDockState === 'COLLAPSED' && (
+        <div className="h-full w-11 bg-[var(--bg-header)] border-l border-[var(--border-color)] flex flex-col items-center py-4 gap-3 shrink-0 z-20">
           <button
             onClick={() => setLiveMapInspectorDockState('DOCKED')}
             className="p-2 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-subcard)] text-[var(--accent-cyan)] border border-[var(--border-color)] transition cursor-pointer shadow-sm"
-            title="Expand Live Inspector"
+            title={mode === 'STAGELINK' ? 'Expand StageLink Inspector' : 'Expand Signal Topology Inspector'}
+            data-testid="live-inspector-expand-btn"
           >
             <PanelRightOpen className="w-4 h-4" />
           </button>
+          <div className="[writing-mode:vertical-lr] text-[10px] font-mono text-[var(--text-muted)] font-bold uppercase tracking-widest mt-2">
+            Inspector
+          </div>
         </div>
       )}
 
-      {/* DOCKED Mode Right Inspector */}
-      {selectedLiveElement && liveMapInspectorDockState === 'DOCKED' && (
+      {/* DOCKED Mode Right Inspector (Always available on both Signal Topology & StageLink Map) */}
+      {liveMapInspectorDockState === 'DOCKED' && (
         <div
           style={{ width: `${liveMapRightWidth}px` }}
           className="relative h-full border-l border-[var(--border-color)] bg-[var(--bg-header)] shrink-0 z-20 flex"
+          data-testid={mode === 'STAGELINK' ? 'stagelink-map-inspector' : 'hardware-map-inspector'}
         >
           <div
             onMouseDown={() => setIsDraggingRight(true)}
@@ -1063,21 +1216,21 @@ export const LiveMapCanvas: React.FC = () => {
             }`}
             title="Drag to resize inspector panel"
           />
-          <LiveMapInspector />
+          <LiveMapInspector mode={mode} />
         </div>
       )}
 
       {/* DETACHED Floating Pop-out Window Mode */}
-      {selectedLiveElement && liveMapInspectorDockState === 'DETACHED' && (
+      {liveMapInspectorDockState === 'DETACHED' && (
         <FloatingPanelWrapper
-          title="Live Hardware Inspector"
+          title={mode === 'STAGELINK' ? 'StageLink Inspector' : 'Hardware Signal Inspector'}
           onReattach={() => setLiveMapInspectorDockState('DOCKED')}
-          onClose={() => selectLiveElement(null, null)}
+          onClose={() => setLiveMapInspectorDockState('COLLAPSED')}
           width={380}
           initialX={typeof window !== 'undefined' ? window.innerWidth - 440 : 800}
           initialY={90}
         >
-          <LiveMapInspector />
+          <LiveMapInspector mode={mode} />
         </FloatingPanelWrapper>
       )}
     </div>

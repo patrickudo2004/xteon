@@ -112,6 +112,15 @@ export const StageReceiverPairModal: React.FC = () => {
     };
   }, [stagePairModalOpen, pairingUrl]);
 
+  useEffect(() => {
+    if (!stagePairModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeStagePairModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [stagePairModalOpen, closeStagePairModal]);
+
   if (!stagePairModalOpen) return null;
 
   const interfaces = companionStatus?.interfaces || [];
@@ -164,6 +173,7 @@ export const StageReceiverPairModal: React.FC = () => {
           </div>
           <button
             onClick={() => closeStagePairModal()}
+            aria-label="Close stage pairing modal"
             className="p-1.5 rounded-lg hover:bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
@@ -177,11 +187,11 @@ export const StageReceiverPairModal: React.FC = () => {
             <label className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] block">
               Assign Stage Slot / Destination:
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
               <select
                 value={targetId}
                 onChange={(e) => setTargetId(e.target.value)}
-                className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
+                className="flex-1 min-w-0 w-full px-3 py-2 rounded-xl bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-cyan-400"
               >
                 <option value="AUTO_STAGE">⚡ Universal Stage Receiver (Auto-assign available slot)</option>
                 {stageLinkSlots.map((slot) => (
@@ -195,8 +205,9 @@ export const StageReceiverPairModal: React.FC = () => {
                   closeStagePairModal();
                   openStageLinkModal(null);
                 }}
-                className="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-400 text-xs font-mono font-bold flex items-center gap-1 cursor-pointer transition shrink-0"
+                className="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-400 text-xs font-mono font-bold flex items-center justify-center gap-1 cursor-pointer transition shrink-0 whitespace-nowrap"
                 title="Create a new Stage Slot"
+                data-testid="pair-modal-new-slot-btn"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>New Slot</span>

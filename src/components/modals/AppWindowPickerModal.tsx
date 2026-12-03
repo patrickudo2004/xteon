@@ -83,6 +83,15 @@ export const AppWindowPickerModal: React.FC<AppWindowPickerModalProps> = ({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   const filteredWindows = useMemo(() => {
     if (!searchQuery.trim()) return selectableWindows;
     const q = searchQuery.toLowerCase();
@@ -109,8 +118,8 @@ export const AppWindowPickerModal: React.FC<AppWindowPickerModalProps> = ({
 
   const handleApply = async () => {
     const slotId = activeSlot?.id || 'stage-1';
-    const slotName = activeSlot?.name || 'Stage Receiver';
-    const stageZone = activeSlot?.stage_zone || 'Pulpit Altar';
+    const slotName = activeSlot?.name || 'Stage Confidence Monitor';
+    const stageZone = activeSlot?.stage_zone || 'Stage Center';
 
     await upsertStageLinkSlot({
       id: slotId,
@@ -122,8 +131,8 @@ export const AppWindowPickerModal: React.FC<AppWindowPickerModalProps> = ({
       secondary_source_id: null,
       secondary_source_label: null,
       split_layout: null,
-      target_fps: 30,
-      max_width: 1280,
+      target_fps: activeSlot?.target_fps || 30,
+      max_width: activeSlot?.max_width || 1280,
     });
 
     await refreshStageLinkSlots(true);
@@ -131,38 +140,45 @@ export const AppWindowPickerModal: React.FC<AppWindowPickerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fadeIn">
-      <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden text-[var(--text-primary)]">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fadeIn"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90dvh] flex flex-col overflow-hidden text-[var(--text-primary)]"
+      >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between bg-[var(--bg-header)] shrink-0">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
-              <h3 className="font-bold text-base sm:text-lg">Cast to Stage Device</h3>
+        <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between gap-3 bg-[var(--bg-header)] shrink-0">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse shrink-0" />
+              <h3 className="font-bold text-base sm:text-lg truncate">Cast to Stage Device</h3>
               {activeSlot && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 font-mono">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 font-mono shrink-0">
                   Target: {activeSlot.name}
                 </span>
               )}
             </div>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
               Select what will be transmitted in real time to connected stage tablets, phones, and confidence monitors.
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-[var(--bg-subcard)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer"
+            aria-label="Close source window picker"
+            className="p-1.5 rounded-lg hover:bg-[var(--bg-subcard)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab Switcher */}
-        <div className="px-5 pt-3 border-b border-[var(--border-color)] flex items-center justify-between gap-2 bg-[var(--bg-card)] shrink-0">
-          <div className="flex items-center gap-1 sm:gap-2">
+        <div className="px-5 pt-3 border-b border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-card)] shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto whitespace-nowrap">
             <button
               onClick={() => setActiveTab('WINDOW')}
-              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg transition flex items-center gap-2 border-b-2 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg transition flex items-center gap-2 border-b-2 cursor-pointer shrink-0 whitespace-nowrap ${
                 activeTab === 'WINDOW'
                   ? 'border-cyan-400 text-cyan-400 bg-cyan-500/10'
                   : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -177,7 +193,7 @@ export const AppWindowPickerModal: React.FC<AppWindowPickerModalProps> = ({
 
             <button
               onClick={() => setActiveTab('DISPLAY')}
-              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg transition flex items-center gap-2 border-b-2 cursor-pointer ${
+              className={`px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg transition flex items-center gap-2 border-b-2 cursor-pointer shrink-0 whitespace-nowrap ${
                 activeTab === 'DISPLAY'
                   ? 'border-blue-400 text-blue-400 bg-blue-500/10'
                   : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -192,21 +208,21 @@ export const AppWindowPickerModal: React.FC<AppWindowPickerModalProps> = ({
           </div>
 
           {activeTab === 'WINDOW' && (
-            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs mb-2">
-              <Search className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[var(--bg-subcard)] border border-[var(--border-color)] text-xs mb-2 min-w-0">
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
               <input
                 type="text"
                 placeholder="Filter apps..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent border-none outline-none text-xs w-28 text-[var(--text-primary)] placeholder-[var(--text-muted)]"
+                className="bg-transparent border-none outline-none text-xs w-28 min-w-0 text-[var(--text-primary)] placeholder-[var(--text-muted)]"
               />
             </div>
           )}
         </div>
 
         {/* Modal Body / Selection Grid */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
           {/* TAB 1: APPLICATION WINDOWS */}
           {activeTab === 'WINDOW' && (
             <div>

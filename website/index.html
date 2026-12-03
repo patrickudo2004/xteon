@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Xteon Pro AV | Mission-Critical AV Rig Architecture & Signal Flow Planner</title>
-  <meta name="description" content="Design complex video signal chains, prevent live show blackouts with EDID & HDCP Shields, export industrial cable labels, and calculate acoustic delay in one unified engineering suite." />
+  <title>Xteon Pro AV | Live Display Topology, Rig Planner & Millisecond StageLink™</title>
+  <meta name="description" content="Offline-first Pro AV workstation: CAD rig planning with inline site photos, dual Signal Topology & StageLink maps with live DXGI video previews, pure-Rust WebRTC H.264 stage confidence streaming, industrial cable labels, and acoustic delay physics." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,21 +25,22 @@
 
   <!-- Top Sticky Navigation -->
   <header class="border-b border-slate-800 bg-[#090d16]/90 backdrop-blur-md sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <a href="/" class="flex items-center gap-2.5 shrink-0">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center font-mono font-black text-slate-950 text-sm shadow-[0_0_15px_rgba(6,182,212,0.4)] border border-cyan-400/40">
           XT
         </div>
-        <div>
-          <span class="text-[9px] ml-1.5 px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 mono font-bold">PRO AV <span data-latest-version>v1.4.0</span></span>
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-base font-black tracking-wider text-white">XTEON</span>
+          <span class="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 mono font-bold">PRO AV <span data-latest-version>v1.5.0</span></span>
         </div>
-      </div>
+      </a>
 
       <!-- Center Links -->
       <nav class="hidden md:flex items-center gap-6 text-xs mono text-slate-400">
         <a href="/demo" class="text-cyan-300 hover:text-cyan-200 transition font-bold flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-          <span>Live Demo</span>
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Live Web Demo</span>
         </a>
         <a href="#stagelink" class="hover:text-cyan-400 transition text-amber-300 font-bold">StageLink™</a>
         <a href="#features" class="hover:text-cyan-400 transition">Features</a>
@@ -49,17 +50,17 @@
       </nav>
 
       <!-- Right CTAs -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
         <a href="/demo" class="hidden sm:inline-flex items-center gap-1.5 text-xs text-cyan-300 hover:text-white px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 transition mono font-bold">
-          ✨ Try Demo App
+          <span>Try Real Web Demo</span>
         </a>
-        <a href="https://github.com/patrickudo2004/xteon" target="_blank" rel="noopener" class="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 transition mono">
+        <a href="https://github.com/patrickudo2004/xteon" target="_blank" rel="noopener" class="hidden lg:inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 transition mono">
           <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
           GitHub
         </a>
-        <a href="#downloads" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs mono tracking-wider shadow-lg shadow-cyan-500/20 transition-all flex items-center gap-1.5">
+        <a href="#downloads" class="px-3.5 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs mono tracking-wider shadow-lg shadow-cyan-500/20 transition-all flex items-center gap-1.5">
           <span>DOWNLOAD</span>
-          <span class="text-[10px] opacity-75">v1.4.0</span>
+          <span class="text-[10px] opacity-80" data-latest-version>v1.5.0</span>
         </a>
       </div>
     </div>
@@ -72,123 +73,102 @@
     <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
       <!-- Badge -->
       <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 text-xs mono mb-8 shadow-[0_0_15px_rgba(6,182,212,0.15)]">
-        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-        <span>ENGINEERED FOR LIVE CONCERTS, CORPORATE KEYNOTES & BROADCAST</span>
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>FOR LIVE CONCERTS, CORPORATE KEYNOTES, BROADCAST &amp; HOUSES OF WORSHIP</span>
       </div>
 
       <!-- Main Headline -->
       <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight max-w-5xl mx-auto leading-[1.1]">
-        Mission-Critical AV Rig Architecture & <span class="bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">Signal Flow Planner</span>
+        Mission-Critical AV Rig Architecture &amp; <span class="bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">Live Signal Control</span>
       </h1>
 
       <!-- Subtitle -->
       <p class="mt-6 text-base sm:text-lg text-slate-400 max-w-3xl mx-auto leading-relaxed">
-        Eliminate show blackouts, prevent EDID renegotiation loops, export industrial cable labels for Brother & Brady printers, and calculate speed-of-sound acoustic delay in one unified, offline-first engineering workstation.
+        Plan multi-discipline AV rigs with inline site photos, verify physical &amp; wireless outputs on dual live video topology maps, cast millisecond WebRTC H.264 stage confidence feeds, and export Brother &amp; Brady cable labels — 100% offline.
       </p>
 
       <!-- CTA Buttons -->
       <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
         <a href="#downloads" class="px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm mono tracking-wide shadow-xl shadow-cyan-500/25 transition-all transform hover:-translate-y-0.5 flex items-center gap-2">
           <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path d="M10.75 2.75a.75.75 0 00-1.5 0v8.614L6.295 8.235a.75.75 0 10-1.09 1.03l4.25 4.5a.75.75 0 001.09 0l4.25-4.5a.75.75 0 00-1.09-1.03l-2.955 3.129V2.75z"/><path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z"/></svg>
-          DOWNLOAD DESKTOP APP (<span data-latest-version>v1.4.0</span>)
+          DOWNLOAD DESKTOP APP (<span data-latest-version>v1.5.0</span>)
         </a>
         <a href="/demo" class="px-6 py-3.5 rounded-xl bg-cyan-950/80 hover:bg-cyan-900/80 text-cyan-300 font-bold text-sm mono border border-cyan-500/50 hover:border-cyan-400 transition flex items-center gap-2 shadow-lg shadow-cyan-500/10">
-          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
-          <span>TRY INTERACTIVE DEMO APP</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>LAUNCH LIVE WEB DEMO</span>
           <span class="text-xs text-cyan-400">→</span>
         </a>
-        <a href="/cheat-sheets" class="px-6 py-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-white font-semibold text-sm mono border border-slate-700 hover:border-slate-600 transition flex items-center gap-2">
-          <span>FIELD CHEAT SHEETS</span>
+        <a href="/guide" class="px-6 py-3.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-white font-semibold text-sm mono border border-slate-700 hover:border-slate-600 transition flex items-center gap-2">
+          <span>OPERATOR GUIDE</span>
           <span class="text-amber-400">→</span>
         </a>
       </div>
 
       <!-- Feature Pill Badges -->
       <div class="mt-12 flex flex-wrap justify-center items-center gap-6 text-xs mono text-slate-400">
-        <div class="flex items-center gap-2">
-          <span class="text-cyan-400">✓</span> 100% Offline-First
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="text-cyan-400">✓</span> Zero Cloud Telemetry
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="text-cyan-400">✓</span> Windows • macOS • Linux
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="text-cyan-400">✓</span> Brother & Brady Label Export
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="text-cyan-400">✓</span> Bitfocus Companion & Stream Deck
-        </div>
+        <div class="flex items-center gap-2"><span class="text-cyan-400">✓</span> 100% Offline-First</div>
+        <div class="flex items-center gap-2"><span class="text-cyan-400">✓</span> DXGI GPU + Pure-Rust WebRTC H.264</div>
+        <div class="flex items-center gap-2"><span class="text-cyan-400">✓</span> Windows • macOS • Linux</div>
+        <div class="flex items-center gap-2"><span class="text-cyan-400">✓</span> Pure Black (OLED) Booth Mode</div>
+        <div class="flex items-center gap-2"><span class="text-cyan-400">✓</span> Zero Third-Party Plugins</div>
       </div>
 
-      <!-- Interactive Signal Topology Mockup -->
-      <div class="mt-14 max-w-5xl mx-auto rounded-2xl border border-slate-800 bg-slate-950/80 p-4 shadow-2xl glow-blue">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4 text-xs mono">
+      <!-- 3-Workspace Architecture Preview Card -->
+      <div class="mt-14 max-w-5xl mx-auto rounded-2xl border border-slate-800 bg-slate-950/85 p-4 shadow-2xl glow-blue text-left">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 mb-4 text-xs mono">
           <div class="flex items-center gap-2">
             <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
             <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
             <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
-            <span class="ml-2 text-slate-400">MAIN RIG: KEYNOTE ARENA SHOW [12G-SDI & FIBER]</span>
+            <span class="ml-2 text-slate-300 font-bold">XTEON v1.5.0 • 3 UNIFIED WORKSPACES</span>
           </div>
-          <div class="flex items-center gap-3 text-[11px]">
-            <span class="text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-500/30">EDID LOCKED</span>
-            <span class="text-cyan-400 bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-500/30">HDCP SHIELD PASS</span>
-            <span class="text-slate-400">LATENCY: 1.2ms</span>
+          <div class="flex flex-wrap items-center gap-2 text-[10px]">
+            <span class="text-cyan-300 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-500/30 font-bold">PLAN</span>
+            <span class="text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-500/30 font-bold">LIVE (GRID + SIGNAL MAP)</span>
+            <span class="text-purple-300 bg-purple-950/60 px-2 py-0.5 rounded border border-purple-500/30 font-bold">STAGE (DECKS + STAGELINK MAP)</span>
           </div>
         </div>
 
-        <!-- Visual Signal Flow Node Diagram -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 text-xs mono">
-          <!-- Node 1 -->
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col justify-between">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-2 text-xs mono">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between space-y-3">
             <div>
-              <div class="text-[10px] text-cyan-400 font-bold uppercase mb-1">Source Ingest</div>
-              <div class="text-sm font-bold text-white">Media Server Primary</div>
-              <div class="text-[11px] text-slate-400 mt-1">Disguise vx4+ (12G-SDI)</div>
+              <div class="text-[10px] text-cyan-400 font-bold uppercase mb-1">01 • Plan Studio</div>
+              <div class="text-sm font-bold text-white">CAD Rig &amp; Site Photos</div>
+              <p class="text-[11px] text-slate-400 mt-1.5 font-sans leading-relaxed">
+                Design video, audio (Dante), network (NDI), lighting (DMX), and custom venue gear. Attach site photos directly on nodes &amp; cables, validate bandwidth, and export CSV/PDF/PNG.
+              </p>
             </div>
-            <div class="mt-3 pt-2 border-t border-slate-800/80 flex justify-between text-[10px]">
-              <span class="text-slate-400">3840×2160@59.94</span>
-              <span class="text-emerald-400 font-bold">12.0 Gbps</span>
+            <div class="pt-2 border-t border-slate-800/80 flex justify-between text-[10px]">
+              <span class="text-slate-400">Inline Photos + Lightbox</span>
+              <span class="text-cyan-400 font-bold">.xteon / PDF / CSV</span>
             </div>
           </div>
 
-          <!-- Node 2 -->
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col justify-between">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between space-y-3">
             <div>
-              <div class="text-[10px] text-amber-400 font-bold uppercase mb-1">Conversion & Sync</div>
-              <div class="text-sm font-bold text-white">Decimator MD-HX</div>
-              <div class="text-[11px] text-slate-400 mt-1">DIP: SW1-UP • SW4-DN</div>
+              <div class="text-[10px] text-emerald-400 font-bold uppercase mb-1">02 • Live Hardware</div>
+              <div class="text-sm font-bold text-white">Signal Topology + Live Video</div>
+              <p class="text-[11px] text-slate-400 mt-1.5 font-sans leading-relaxed">
+                Dedicated hardware map for HDMI, DP, USB-C, cameras, and OS wireless outputs with a docked 1–3ms DXGI live video inspector, EDID OEM decoding, and LAN mDNS discovery.
+              </p>
             </div>
-            <div class="mt-3 pt-2 border-t border-slate-800/80 flex justify-between text-[10px]">
-              <span class="text-slate-400">Genlock: Locked</span>
-              <span class="text-cyan-400 font-bold">0 Drop Frames</span>
+            <div class="pt-2 border-t border-slate-800/80 flex justify-between text-[10px]">
+              <span class="text-slate-400">DXGI 1–3ms Preview</span>
+              <span class="text-emerald-400 font-bold">EDID LOCKED</span>
             </div>
           </div>
 
-          <!-- Node 3 -->
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col justify-between">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between space-y-3">
             <div>
-              <div class="text-[10px] text-blue-400 font-bold uppercase mb-1">Matrix Switching</div>
-              <div class="text-sm font-bold text-white">Barco Event Master E2</div>
-              <div class="text-[11px] text-slate-400 mt-1">4K Tri-Combo Fiber</div>
+              <div class="text-[10px] text-purple-400 font-bold uppercase mb-1">03 • Stage Displays</div>
+              <div class="text-sm font-bold text-white">WebRTC H.264 StageLink™</div>
+              <p class="text-[11px] text-slate-400 mt-1.5 font-sans leading-relaxed">
+                Pair tablets &amp; phones via QR code (Port 8765), monitor every receiver on its dedicated StageLink Map with live confidence video, and send silent Stage Whispers.
+              </p>
             </div>
-            <div class="mt-3 pt-2 border-t border-slate-800/80 flex justify-between text-[10px]">
-              <span class="text-slate-400">Companion WS: 8765</span>
-              <span class="text-emerald-400 font-bold">ONLINE</span>
-            </div>
-          </div>
-
-          <!-- Node 4 -->
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col justify-between">
-            <div>
-              <div class="text-[10px] text-emerald-400 font-bold uppercase mb-1">Display Delivery</div>
-              <div class="text-sm font-bold text-white">Roe Black Pearl 2.8</div>
-              <div class="text-[11px] text-slate-400 mt-1">Brompton SX40 Processors</div>
-            </div>
-            <div class="mt-3 pt-2 border-t border-slate-800/80 flex justify-between text-[10px]">
-              <span class="text-slate-400">Total Delay: 33.3ms</span>
-              <span class="text-emerald-400 font-bold">SYNCED</span>
+            <div class="pt-2 border-t border-slate-800/80 flex justify-between text-[10px]">
+              <span class="text-slate-400">Pure-Rust str0m + OpenH264</span>
+              <span class="text-purple-300 font-bold">G2G ms TELEMETRY</span>
             </div>
           </div>
         </div>
@@ -196,19 +176,19 @@
     </div>
   </section>
 
-  <!-- Section: StageLink Wireless Confidence Monitoring (v1.4.0 Feature Showcase) -->
+  <!-- Section: StageLink Millisecond WebRTC Engine (v1.5.0 Showcase) -->
   <section id="stagelink" class="py-20 border-b border-slate-800 bg-gradient-to-b from-[#090d16] via-slate-950/80 to-[#090d16] relative overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center mb-16">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs mono mb-3">
-          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-          <span>NEW IN VERSION 1.4.0</span>
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>NEW IN VERSION 1.5.0 • MILLISECOND ENGINE</span>
         </div>
         <h2 class="text-3xl sm:text-5xl font-black text-white tracking-tight">
-          StageLink™ Wireless Confidence Monitors & App Caster
+          StageLink™ Wireless Confidence Monitors &amp; App Caster
         </h2>
         <p class="mt-4 text-slate-400 max-w-2xl mx-auto text-sm leading-relaxed">
-          Zero-cable, zero-install stage monitoring. Stream presenter slide decks, countdown clocks, and full application windows directly to iPads, Android tablets, phones, and smart TVs over local Wi-Fi.
+          Zero-cable, zero-install stage monitoring powered by Windows DXGI GPU capture and a pure-Rust WebRTC H.264 engine. Stream slides, countdown timers, or full desktops to any tablet, phone, or browser over local Wi-Fi.
         </p>
       </div>
 
@@ -217,21 +197,21 @@
         <div class="bg-slate-900/60 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-6 transition flex flex-col justify-between">
           <div class="space-y-3">
             <div class="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-2xl font-mono">
-              📱
+              ⚡
             </div>
-            <h3 class="text-lg font-bold text-white">Instant QR Code Tablet Pairing</h3>
+            <h3 class="text-lg font-bold text-white">Pure-Rust WebRTC H.264 + DXGI GPU</h3>
             <p class="text-xs text-slate-400 leading-relaxed">
-              No App Store downloads, no USB drivers, no complex IP routing. Point any tablet camera at Xteon's generated QR code to instantly mount it as an altar confidence monitor.
+              Point any tablet camera at the StageLink QR code (Port 8765) to pair immediately. Xteon captures straight from GPU VRAM via DXGI Desktop Duplication and streams low-latency Baseline H.264 over UDP with automatic Direct-Canvas WebSocket fallback.
             </p>
             <ul class="text-xs space-y-1.5 text-slate-300 mono pt-2">
-              <li class="text-amber-300">• Zero-install web receiver</li>
-              <li>• Automatic LAN adapter discovery</li>
-              <li>• PIN-authenticated session security</li>
-              <li>• Multi-receiver simultaneous streaming</li>
+              <li class="text-amber-300">• 1–3ms DXGI GPU capture on Windows</li>
+              <li>• Pure-Rust str0m WebRTC + OpenH264</li>
+              <li>• Live glass-to-glass (ms) latency readout</li>
+              <li>• Auto / WebRTC / Direct Canvas modes</li>
             </ul>
           </div>
           <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] mono text-amber-400">
-            Latency: &lt;30ms Local LAN
+            Zero Plugins • Zero App Store Install
           </div>
         </div>
 
@@ -243,17 +223,17 @@
             </div>
             <h3 class="text-lg font-bold text-white">Brand-Agnostic Application Caster</h3>
             <p class="text-xs text-slate-400 leading-relaxed">
-              Xteon doesn't care what presentation software you run. Cast PowerPoint, Keynote, media players, or countdown timers in 100% full-screen resolution without multi-view squishing.
+              Stream PowerPoint, Keynote, media players, stage timers, or full desktops at 20, 30, or 60 FPS — with automatic window keep-alive recovery if a presenter window is accidentally minimized.
             </p>
             <ul class="text-xs space-y-1.5 text-slate-300 mono pt-2">
-              <li class="text-cyan-300">• Clean 1-to-1 full-screen raster</li>
-              <li>• Background window capture</li>
-              <li>• Entire desktop screen streaming</li>
-              <li>• 20 / 30 / 60 FPS operator controls</li>
+              <li class="text-cyan-300">• Full-screen 540p / 720p / 1080p HD</li>
+              <li>• Auto-reattach if app restarts or minimizes</li>
+              <li>• Live StageLink Map + smooth FOH preview</li>
+              <li>• Instant Freeze, Blackout &amp; Flash controls</li>
             </ul>
           </div>
           <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] mono text-cyan-400">
-            Compatibility: Universal OS Windows
+            Compatibility: Any Windows / macOS / Linux Window
           </div>
         </div>
 
@@ -263,24 +243,24 @@
             <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-2xl font-mono">
               🛡️
             </div>
-            <h3 class="text-lg font-bold text-white">Triple-Tier Mobile Keep-Awake Engine</h3>
+            <h3 class="text-lg font-bold text-white">Real-Video Mobile Stay-Awake Engine</h3>
             <p class="text-xs text-slate-400 leading-relaxed">
-              Phones and tablets won't dim during live keynotes or services. Our gesture-locked keep-awake engine combines W3C WakeLock, background media, and canvas heartbeats.
+              Stage phones and tablets stay wide awake over plain local LAN HTTP without dimming or sleeping — backed by a real live HTML5 canvas MediaStream video lock plus W3C WakeLock and honest status telemetry.
             </p>
             <ul class="text-xs space-y-1.5 text-slate-300 mono pt-2">
-              <li class="text-emerald-300">• User-gesture splash unlock</li>
-              <li>• W3C Screen WakeLock API</li>
-              <li>• 1-second canvas pixel heartbeat</li>
-              <li>• 🟢 AWAKE LOCKED visual badge</li>
+              <li class="text-emerald-300">• Genuine playing MediaStream video lock</li>
+              <li>• W3C Screen WakeLock + visibility re-arm</li>
+              <li>• Zero broken silent MP4 hacks</li>
+              <li>• Live AWAKE LOCKED status verification</li>
             </ul>
           </div>
           <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] mono text-emerald-400">
-            Protection: Bulletproof Screen Stay-Awake
+            Verified on iOS Safari, Android Chrome &amp; Desktop
           </div>
         </div>
       </div>
 
-      <!-- Stage Whisper & Interactive Demo Banner -->
+      <!-- Stage Whisper & Live Web Demo Banner -->
       <div class="mt-8 p-6 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-6">
         <div class="space-y-1.5 text-center sm:text-left">
           <div class="flex items-center justify-center sm:justify-start gap-2 text-xs font-mono font-bold text-amber-400">
@@ -289,11 +269,11 @@
             <span class="text-slate-400">Silent Heads-Up Messenger</span>
           </div>
           <p class="text-xs text-slate-300 max-w-xl">
-            Send private textual cues ("2 minutes left", "Wrap up for prayer", "Mic check") directly to the pulpit confidence monitor without interrupting room audio.
+            Send private visual cues ("2 minutes remaining", "Next presenter standing by", "Stage mic 2 low") straight to any downstage or lectern confidence monitor without interrupting room audio.
           </p>
         </div>
         <a href="/demo" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs mono tracking-wider transition shrink-0 shadow-lg shadow-cyan-500/20 flex items-center gap-2">
-          <span>TEST STAGELINK IN WEB DEMO</span>
+          <span>OPEN REAL XTEON WEB DEMO</span>
           <span>→</span>
         </a>
       </div>
@@ -304,12 +284,12 @@
   <section id="field-tools" class="py-20 border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center mb-16">
-        <span class="text-cyan-400 text-xs uppercase mono font-bold tracking-widest">Built For Real-World Event Rigors</span>
+        <span class="text-cyan-400 text-xs uppercase mono font-bold tracking-widest">Built For Real-World Production Rigors</span>
         <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mt-2">
-          Specialized Field Tools You Won't Find in Generic CAD
+          Field Deliverables Ready for Load-In &amp; Show Call
         </h2>
         <p class="mt-4 text-slate-400 max-w-2xl mx-auto text-sm leading-relaxed">
-          Xteon bridges the gap between software schematics and physical stage hands. Turn your digital canvas into physical cable labels, printable blueprints, and delay calculations.
+          Every export opens your native OS Save-As dialog with clean project-named files and 1-click folder reveal — turning your rig plan into crew-ready documentation in seconds.
         </p>
       </div>
 
@@ -320,41 +300,41 @@
             <div class="w-12 h-12 rounded-xl bg-cyan-950/60 border border-cyan-500/40 flex items-center justify-center text-cyan-400 font-mono text-xl mb-5">
               🏷️
             </div>
-            <h3 class="text-lg font-bold text-white mb-2">Industrial Cable Label Printer CSV Exporter</h3>
+            <h3 class="text-lg font-bold text-white mb-2">Brother &amp; Brady Cable Label CSVs</h3>
             <p class="text-xs text-slate-400 leading-relaxed mb-4">
-              Instantly export standardized cable run schedules directly into <strong>Brother P-Touch Editor</strong> and <strong>Brady Workstation</strong>.
+              Export clean RFC 4180 Cable Pull Lists and Industrial Cable Label sheets formatted for <strong>Brother P-Touch Editor</strong> and <strong>Brady Workstation</strong>.
             </p>
             <ul class="text-xs space-y-2 text-slate-300 mono">
-              <li>• Auto-formatted Wire ID & Connector specs</li>
-              <li>• Source Node & Destination Port mapping</li>
-              <li>• Cable length & standard color coding</li>
-              <li>• Embedded electrical/rigging safety disclaimer</li>
+              <li>• Custom cable tags (e.g. VID-MAIN-01)</li>
+              <li>• Human-readable source &amp; destination ports</li>
+              <li>• Metric/imperial lengths &amp; signal ratings</li>
+              <li>• Native OS Save-As + Show in Folder toast</li>
             </ul>
           </div>
           <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] mono text-cyan-400">
-            Export Format: RFC 4180 CSV
+            Export Format: RFC 4180 CSV + PDF Patch Sheet
           </div>
         </div>
 
-        <!-- Tool 2: Printable Blueprint -->
+        <!-- Tool 2: Printable Blueprint & Site Photos -->
         <div class="bg-slate-900/60 border border-slate-800 hover:border-blue-500/50 rounded-2xl p-6 transition duration-300 flex flex-col justify-between">
           <div>
             <div class="w-12 h-12 rounded-xl bg-blue-950/60 border border-blue-500/40 flex items-center justify-center text-blue-400 font-mono text-xl mb-5">
               📐
             </div>
-            <h3 class="text-lg font-bold text-white mb-2">Printable 11x17 Tabloid Vector Blueprint</h3>
+            <h3 class="text-lg font-bold text-white mb-2">Schematics, BOM PDFs &amp; Site Photos</h3>
             <p class="text-xs text-slate-400 leading-relaxed mb-4">
-              Generate high-resolution vector PDF schematics formatted for <strong>11×17 Tabloid (ANSI B)</strong> and <strong>A3</strong> paper sizes for FOH and tech tables.
+              Attach rack rear photos and venue floor shots directly onto Plan nodes and cable runs — toggle them inline on the canvas and embed them automatically into printable <strong>11×17 Tabloid / A3</strong> blueprints.
             </p>
             <ul class="text-xs space-y-2 text-slate-300 mono">
-              <li>• Complete Bill of Materials (BOM) inventory</li>
-              <li>• Cable pull schedule with wire lengths</li>
-              <li>• ANSI E1.21 Rigging disclaimer block</li>
-              <li>• Pure offline vector SVG rendering</li>
+              <li>• High-res Schematic PNG with title block</li>
+              <li>• Equipment BOM &amp; Stage Patch Sheet PDFs</li>
+              <li>• Embedded node &amp; pathway site photos</li>
+              <li>• Portable .xteon project sharing</li>
             </ul>
           </div>
           <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] mono text-blue-400">
-            Target Print: Tabloid (11×17") / A3
+            Target Print: Tabloid (11×17") / A3 / PNG
           </div>
         </div>
 
@@ -364,15 +344,15 @@
             <div class="w-12 h-12 rounded-xl bg-indigo-950/60 border border-indigo-500/40 flex items-center justify-center text-indigo-400 font-mono text-xl mb-5">
               ⏱️
             </div>
-            <h3 class="text-lg font-bold text-white mb-2">Speed of Sound & Video Latency Calculator</h3>
+            <h3 class="text-lg font-bold text-white mb-2">Speed of Sound &amp; Video Latency Calculator</h3>
             <p class="text-xs text-slate-400 leading-relaxed mb-4">
-              Eliminate jarring lip-sync mismatch between IMAG camera screens and the arena acoustic wavefront.
+              Eliminate jarring lip-sync mismatch between IMAG camera walls and your venue PA wavefront using live ambient temperature physics.
             </p>
             <ul class="text-xs space-y-2 text-slate-300 mono">
-              <li>• Temperature physics: \(v = 331.3 + 0.606 \times T\)</li>
-              <li>• Switcher & processor frame offset (24–60fps)</li>
-              <li>• Metric (meters) & Imperial (feet) input</li>
-              <li>• Instant millisecond audio delay recommendation</li>
+              <li>• Temperature physics: v = 331.3 + 0.606 × T (°C)</li>
+              <li>• Switcher &amp; processor frame offset (24–60fps)</li>
+              <li>• Metric (meters) &amp; Imperial (feet) input</li>
+              <li>• Instant millisecond matrix delay readout</li>
             </ul>
           </div>
           <div class="mt-6 pt-4 border-t border-slate-800 text-[11px] mono text-indigo-400">
@@ -383,49 +363,49 @@
     </div>
   </section>
 
-  <!-- External Protocol Integration Hub -->
+  <!-- Native Hardware Intelligence & Local Network Engines -->
   <section id="protocols" class="py-20 border-b border-slate-800 bg-slate-950/40">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center mb-16">
-        <span class="text-indigo-400 text-xs uppercase mono font-bold tracking-widest">Two-Way Show Control</span>
+        <span class="text-indigo-400 text-xs uppercase mono font-bold tracking-widest">Zero-Install Rust Native Engines</span>
         <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mt-2">
-          Universal Protocol & Hardware Control Hub
+          Built-In Hardware Discovery &amp; Show Control
         </h2>
         <p class="mt-4 text-slate-400 max-w-2xl mx-auto text-sm leading-relaxed">
-          Xteon communicates directly with the industry-standard software and control surfaces operating your venue.
+          Everything runs natively inside Xteon's Rust backend — no external helper daemons, no driver installers required for discovery, and zero cloud dependencies.
         </p>
       </div>
 
       <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
-          <div class="text-cyan-400 font-bold mono text-sm mb-1">Bitfocus Companion</div>
-          <div class="text-xs text-slate-400 mb-3">Port 8765 WebSocket / HTTP</div>
+          <div class="text-cyan-400 font-bold mono text-sm mb-1">Native EDID &amp; Ports</div>
+          <div class="text-xs text-slate-400 mb-3">Windows QueryDisplayConfig</div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Trigger layout presets, mute audio feeds, trigger blackout shields, and stream tally state directly to Stream Deck surfaces.
+            Reads real hardware output connectors (HDMI, DisplayPort, USB-C, eDP, Miracast/Wireless) and decodes 3-letter EDID PNP OEM IDs directly from the OS.
           </p>
         </div>
 
         <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
-          <div class="text-amber-400 font-bold mono text-sm mb-1">Open Sound Control (OSC)</div>
-          <div class="text-xs text-slate-400 mb-3">Port 8000 UDP Receiver</div>
+          <div class="text-sky-400 font-bold mono text-sm mb-1">LAN AV mDNS Discovery</div>
+          <div class="text-xs text-slate-400 mb-3">Pure-Rust Multicast Scanner</div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Seamlessly receive cue triggers from QLab, Resolume Arena, grandMA3, and Yamaha/DiGiCo mixing consoles during live shows.
+            One-click venue LAN scan discovers NDI video nodes, Dante audio consoles, AirPlay receivers, OSC devices, and Bitfocus Companion hosts with 1-click "+ Plan".
           </p>
         </div>
 
         <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
-          <div class="text-rose-400 font-bold mono text-sm mb-1">ProPresenter 7 Sync</div>
-          <div class="text-xs text-slate-400 mb-3">Port 1025 REST API</div>
+          <div class="text-amber-400 font-bold mono text-sm mb-1">Bitfocus Companion API</div>
+          <div class="text-xs text-slate-400 mb-3">Port 8765 HTTP / WebSocket</div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Automatically discover active Stage Screens, Audience Displays, and NDI targets configured within Renewed Vision ProPresenter.
+            Trigger StageLink Blackout, Freeze, Flash beacons, Stage Whispers, and OS Window Recall from Elgato Stream Deck or any LAN automation tool.
           </p>
         </div>
 
         <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
-          <div class="text-emerald-400 font-bold mono text-sm mb-1">OBS & vMix WebSockets</div>
-          <div class="text-xs text-slate-400 mb-3">Port 4455 / 8099 Bridge</div>
+          <div class="text-emerald-400 font-bold mono text-sm mb-1">Walk-the-Room Tester</div>
+          <div class="text-xs text-slate-400 mb-3">Dedicated Port 8766 Server</div>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Monitor virtual capture outputs, sync scene changes, and verify virtual audio and video routing paths before pushing stream live.
+            Separate zero-PIN smartphone screen tester lets stage techs walk the venue floor and flash physical HDMI/SDI outputs without touching FOH.
           </p>
         </div>
       </div>
@@ -436,7 +416,7 @@
   <section id="features" class="py-20 border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center mb-16">
-        <span class="text-cyan-400 text-xs uppercase mono font-bold tracking-widest">End-to-End Capabilities</span>
+        <span class="text-cyan-400 text-xs uppercase mono font-bold tracking-widest">End-to-End Pro AV Capabilities</span>
         <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mt-2">
           Designed By AV Engineers, For AV Engineers
         </h2>
@@ -444,28 +424,28 @@
 
       <div class="grid md:grid-cols-3 gap-6 text-xs leading-relaxed">
         <div class="bg-slate-900/40 border border-slate-800/80 p-5 rounded-2xl">
-          <h4 class="font-bold text-white text-sm mb-2 text-cyan-400 mono">CAD Topology Canvas</h4>
-          <p class="text-slate-400">High-performance React Flow v12 canvas with smooth bezier routing, custom node categorizations, and infinite zoom capability.</p>
+          <h4 class="font-bold text-sm mb-2 text-cyan-400 mono">Dual Topology Maps + Live Video</h4>
+          <p class="text-slate-400">Physical/wireless hardware lives on the Signal Topology Map with a live 1–3ms DXGI confidence preview; StageLink wireless receivers live on their own dedicated StageLink Map with live stream preview.</p>
         </div>
         <div class="bg-slate-900/40 border border-slate-800/80 p-5 rounded-2xl">
-          <h4 class="font-bold text-white text-sm mb-2 text-cyan-400 mono">EDID & HDCP Shields</h4>
-          <p class="text-slate-400">Identify potential handshake failures, HDCP 2.2 revoking traps, and resolution mismatch before cables are even plugged in.</p>
+          <h4 class="font-bold text-sm mb-2 text-cyan-400 mono">Audio, Network, Lighting &amp; Custom Gear</h4>
+          <p class="text-slate-400">Full multi-discipline hardware library (Dante mixers, stageboxes, AV-over-IP switches, NDI encoders, DMX lighting consoles, intercoms) plus a Custom Venue Gear Creator with custom ports.</p>
         </div>
         <div class="bg-slate-900/40 border border-slate-800/80 p-5 rounded-2xl">
-          <h4 class="font-bold text-white text-sm mb-2 text-cyan-400 mono">Camera Ingest & Multi-View</h4>
-          <p class="text-slate-400">Ingest live USB capture cards, NDI inputs, and webcams directly on the canvas to monitor physical confidence feeds in real-time.</p>
+          <h4 class="font-bold text-sm mb-2 text-cyan-400 mono">Show-Day Safety Shields</h4>
+          <p class="text-slate-400">OS Caffeine Keep-Awake lock, Mirroring Privacy Alert, Smart TV Anti-Dimming Heartbeat, Internal Webcam Sensor Standby, and Blackbox Flight Recorder logs.</p>
         </div>
         <div class="bg-slate-900/40 border border-slate-800/80 p-5 rounded-2xl">
-          <h4 class="font-bold text-white text-sm mb-2 text-cyan-400 mono">Smart TV Calibration</h4>
-          <p class="text-slate-400">Instant presets for Samsung PC Mode, LG Just Scan, and Sony Full Pixel to banish overscan cropping and motion smoothing lag.</p>
+          <h4 class="font-bold text-sm mb-2 text-cyan-400 mono">4 Booth-Ready Themes (Incl. Pure Black)</h4>
+          <p class="text-slate-400">Switch instantly between FOH Stage Dark, true #000000 Pure Black (OLED) for dark booths, Broadcast Graphite, and High-Noon Outdoor Daylight.</p>
         </div>
         <div class="bg-slate-900/40 border border-slate-800/80 p-5 rounded-2xl">
-          <h4 class="font-bold text-white text-sm mb-2 text-cyan-400 mono">Strict Privacy / Zero Cloud</h4>
-          <p class="text-slate-400">Your signal schematics, project files, and client venue details never leave your machine. No telemetry, no accounts required.</p>
+          <h4 class="font-bold text-sm mb-2 text-cyan-400 mono">Signed In-App Auto-Updater</h4>
+          <p class="text-slate-400">Cryptographically verified Tauri v2 updates with Ed25519 signature checks, OS/architecture-aware installer fallback, and honest offline detection at air-gapped venues.</p>
         </div>
         <div class="bg-slate-900/40 border border-slate-800/80 p-5 rounded-2xl">
-          <h4 class="font-bold text-white text-sm mb-2 text-cyan-400 mono">Native Cross-Platform</h4>
-          <p class="text-slate-400">Packaged with modern Tauri v2 architecture for blistering performance and negligible memory footprint on Windows, macOS, and Linux.</p>
+          <h4 class="font-bold text-sm mb-2 text-cyan-400 mono">Strict Privacy • Zero Cloud</h4>
+          <p class="text-slate-400">Your schematics, site photos, and client venue details never leave your machine. Native Tauri v2 + Rust performance on Windows, macOS, and Linux.</p>
         </div>
       </div>
     </div>
@@ -476,10 +456,10 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
       <span class="text-cyan-400 text-xs uppercase mono font-bold tracking-widest">Get The Desktop Suite</span>
       <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mt-2">
-        Download Xteon Pro AV <span data-latest-version>v1.4.0</span>
+        Download Xteon Pro AV <span data-latest-version>v1.5.0</span>
       </h2>
       <p class="mt-3 text-slate-400 text-xs mono">
-        Latest Release: <span data-latest-version>v1.4.0</span> • Updated: <span data-release-date>November 2026</span> • 100% Virus & Malware Free
+        Latest Release: <span data-latest-version>v1.5.0</span> • Updated: <span data-release-date>December 2026</span> • Signed GitHub Releases
       </p>
 
       <!-- Multi-OS Download Cards -->
@@ -492,13 +472,13 @@
               <span class="text-[10px] mono bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded border border-blue-500/30">Windows 10/11</span>
             </div>
             <h3 class="text-base font-bold text-white mb-1">Windows</h3>
-            <p class="text-xs text-slate-400 mb-4">64-bit Installer & Standalone MSI</p>
+            <p class="text-xs text-slate-400 mb-4">64-bit Installer &amp; Standalone MSI</p>
           </div>
           <div class="space-y-2">
-            <a href="https://github.com/patrickudo2004/xteon/releases/download/v1.4.0/Xteon_1.4.0_x64-setup.exe" data-asset="win-exe" class="block w-full py-2.5 px-3 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 hover:text-cyan-300 text-xs font-bold mono text-center transition">
+            <a href="https://github.com/patrickudo2004/xteon/releases/latest/download/Xteon_1.5.0_x64-setup.exe" data-asset="win-exe" class="block w-full py-2.5 px-3 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 hover:text-cyan-300 text-xs font-bold mono text-center transition">
               Download .EXE Installer
             </a>
-            <a href="https://github.com/patrickudo2004/xteon/releases/download/v1.4.0/Xteon_1.4.0_x64_en-US.msi" data-asset="win-msi" class="block w-full py-2 px-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-slate-300 text-[11px] mono text-center transition">
+            <a href="https://github.com/patrickudo2004/xteon/releases/latest/download/Xteon_1.5.0_x64_en-US.msi" data-asset="win-msi" class="block w-full py-2 px-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-slate-300 text-[11px] mono text-center transition">
               Enterprise .MSI Package
             </a>
           </div>
@@ -512,13 +492,13 @@
               <span class="text-[10px] mono bg-slate-500/20 text-slate-300 px-2 py-0.5 rounded border border-slate-500/30">macOS 12+</span>
             </div>
             <h3 class="text-base font-bold text-white mb-1">macOS Universal</h3>
-            <p class="text-xs text-slate-400 mb-4">Apple Silicon (M1–M4) & Intel</p>
+            <p class="text-xs text-slate-400 mb-4">Apple Silicon (M1–M4) &amp; Intel</p>
           </div>
           <div class="space-y-2">
-            <a href="https://github.com/patrickudo2004/xteon/releases/download/v1.4.0/Xteon_1.4.0_universal.dmg" data-asset="mac-dmg" class="block w-full py-2.5 px-3 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 hover:text-cyan-300 text-xs font-bold mono text-center transition">
+            <a href="https://github.com/patrickudo2004/xteon/releases/latest/download/Xteon_1.5.0_universal.dmg" data-asset="mac-dmg" class="block w-full py-2.5 px-3 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 hover:text-cyan-300 text-xs font-bold mono text-center transition">
               Download Universal .DMG
             </a>
-            <a href="https://github.com/patrickudo2004/xteon/releases/download/v1.4.0/Xteon_universal.app.tar.gz" data-asset="mac-tar" class="block w-full py-2 px-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-slate-300 text-[11px] mono text-center transition">
+            <a href="https://github.com/patrickudo2004/xteon/releases/latest/download/Xteon.app.tar.gz" data-asset="mac-tar" class="block w-full py-2 px-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-slate-300 text-[11px] mono text-center transition">
               Standalone .app Archive (.tar.gz)
             </a>
           </div>
@@ -532,18 +512,23 @@
               <span class="text-[10px] mono bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded border border-amber-500/30">Linux x86_64</span>
             </div>
             <h3 class="text-base font-bold text-white mb-1">Linux</h3>
-            <p class="text-xs text-slate-400 mb-4">AppImage & Debian/Ubuntu Package</p>
+            <p class="text-xs text-slate-400 mb-4">AppImage &amp; Debian/Ubuntu Package</p>
           </div>
           <div class="space-y-2">
-            <a href="https://github.com/patrickudo2004/xteon/releases/download/v1.4.0/Xteon_1.4.0_amd64.AppImage" data-asset="linux-appimage" class="block w-full py-2.5 px-3 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 hover:text-cyan-300 text-xs font-bold mono text-center transition">
+            <a href="https://github.com/patrickudo2004/xteon/releases/latest/download/Xteon_1.5.0_amd64.AppImage" data-asset="linux-appimage" class="block w-full py-2.5 px-3 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 hover:text-cyan-300 text-xs font-bold mono text-center transition">
               Download .AppImage
             </a>
-            <a href="https://github.com/patrickudo2004/xteon/releases/download/v1.4.0/Xteon_1.4.0_amd64.deb" data-asset="linux-deb" class="block w-full py-2 px-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-slate-300 text-[11px] mono text-center transition">
+            <a href="https://github.com/patrickudo2004/xteon/releases/latest/download/xteon_1.5.0_amd64.deb" data-asset="linux-deb" class="block w-full py-2 px-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-slate-300 text-[11px] mono text-center transition">
               Debian / Ubuntu (.deb)
             </a>
           </div>
         </div>
       </div>
+
+      <p class="mt-6 text-[11px] mono text-slate-500">
+        Need older builds or release checksums? View all assets on
+        <a href="https://github.com/patrickudo2004/xteon/releases" target="_blank" rel="noopener" class="text-cyan-400 hover:underline">GitHub Releases</a>.
+      </p>
     </div>
   </section>
 
@@ -551,75 +536,73 @@
   <section id="guide" class="py-20 border-b border-slate-800">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center mb-16">
-        <span class="text-cyan-400 text-xs uppercase mono font-bold tracking-widest">Documentation & Support</span>
+        <span class="text-cyan-400 text-xs uppercase mono font-bold tracking-widest">Documentation &amp; Support</span>
         <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mt-2">
-          Comprehensive User Guide & Field Manual
+          Comprehensive User Guide &amp; Field Manual
         </h2>
         <p class="mt-3 text-slate-400 max-w-2xl mx-auto text-xs sm:text-sm leading-relaxed">
-          Master every tool in Xteon with step-by-step instructions. From dragging your first bezier cable to printing industrial labels and tuning speed-of-sound delays.
+          Step-by-step workflows for every v1.5.0 module — from planning multi-discipline rigs with site photos to running millisecond WebRTC stage confidence monitors.
         </p>
 
-        <!-- Unlocked Beta Banner -->
         <div class="mt-6 inline-block px-4 py-2 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-300 text-xs mono">
-          🚀 <strong>Public Release Status:</strong> All tools (CAD Planner, Label Exporter, Vector Blueprint, Delay Physics, Protocols) are currently <strong>100% unlocked and free</strong> for evaluation.
+          🚀 <strong>Public Release Status:</strong> All modules (Plan Studio, Live Signal Topology, StageLink™ WebRTC, Site Photos, Exports, Delay Physics) are currently <strong>100% unlocked</strong> for evaluation.
         </div>
       </div>
 
       <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
         <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div>
-            <div class="text-cyan-400 font-bold mono text-xs mb-1">Chapter 1–3</div>
-            <h4 class="text-base font-bold text-white mb-2">CAD Signal Routing</h4>
+            <div class="text-cyan-400 font-bold mono text-xs mb-1">Chapters 1–3</div>
+            <h4 class="text-base font-bold text-white mb-2">Plan Studio &amp; Photos</h4>
             <p class="text-xs text-slate-400 leading-relaxed">
-              Add sources, LED processors, and sinks. Connect bezier cables, calculate data rates, and prevent copper over-distance failures.
+              Build video, audio, network, and custom venue gear rigs. Attach site reference photos onto nodes &amp; cables and validate signal physics.
             </p>
           </div>
           <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] mono text-cyan-300">
-            Routing & Validation
+            Pre-Production CAD
           </div>
         </div>
 
         <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div>
-            <div class="text-blue-400 font-bold mono text-xs mb-1">Chapter 4–6</div>
-            <h4 class="text-base font-bold text-white mb-2">Splitters & Labels</h4>
+            <div class="text-emerald-400 font-bold mono text-xs mb-1">Chapters 4–5</div>
+            <h4 class="text-base font-bold text-white mb-2">Live Maps &amp; Previews</h4>
             <p class="text-xs text-slate-400 leading-relaxed">
-              Branch 1x4 and 1x8 DAs to stage monitors. Export formatted CSV schedules ready for Brother P-Touch Editor and Brady printers.
+              Verify physical outputs on the Signal Topology Map with live DXGI video previews, discover LAN AV gear via mDNS, and branch virtual DAs.
             </p>
           </div>
-          <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] mono text-blue-300">
-            Field Documentation
+          <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] mono text-emerald-300">
+            Live Hardware Ops
           </div>
         </div>
 
         <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div>
-            <div class="text-indigo-400 font-bold mono text-xs mb-1">Chapter 7–8</div>
-            <h4 class="text-base font-bold text-white mb-2">Blueprints & Delay</h4>
+            <div class="text-purple-400 font-bold mono text-xs mb-1">Chapters 6–8</div>
+            <h4 class="text-base font-bold text-white mb-2">StageLink™ &amp; Whispers</h4>
             <p class="text-xs text-slate-400 leading-relaxed">
-              Generate 11×17" Tabloid vector schematics with complete BOMs. Calculate exact speed-of-sound acoustic delay offsets in milliseconds.
+              Pair stage tablets via QR code, tune WebRTC H.264 vs Direct Canvas latency, send Stage Whispers, and walk the venue with the Port 8766 tester.
             </p>
           </div>
-          <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] mono text-indigo-300">
-            FOH Engineering
+          <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] mono text-purple-300">
+            Wireless Stage Control
           </div>
         </div>
 
         <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div>
-            <div class="text-amber-400 font-bold mono text-xs mb-1">Chapter 9–11</div>
-            <h4 class="text-base font-bold text-white mb-2">Control Protocols</h4>
+            <div class="text-amber-400 font-bold mono text-xs mb-1">Chapters 9–12</div>
+            <h4 class="text-base font-bold text-white mb-2">Exports, Shields &amp; Updates</h4>
             <p class="text-xs text-slate-400 leading-relaxed">
-              Bridge Bitfocus Companion (Port 8765), OSC cues (Port 8000), ProPresenter 7 sync, and activate Show Shields against display sleeping.
+              Export Brother/Brady CSVs, Patch &amp; BOM PDFs, Tabloid Blueprints, calculate acoustic lip-sync delay, and manage signed in-app updates.
             </p>
           </div>
           <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] mono text-amber-300">
-            Venue Automation
+            Field Deliverables
           </div>
         </div>
       </div>
 
-      <!-- Action Button to User Guide -->
       <div class="text-center">
         <a href="/guide" class="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm mono tracking-wide shadow-xl shadow-cyan-500/25 transition-all transform hover:-translate-y-0.5">
           <span>READ COMPLETE STEP-BY-STEP USER GUIDE</span>
@@ -636,9 +619,9 @@
         <div>
           <h5 class="text-white font-bold mono text-xs mb-3">Product</h5>
           <ul class="space-y-2 mono text-[11px]">
+            <li><a href="/demo" class="hover:text-cyan-400 transition">Interactive Web Demo</a></li>
             <li><a href="#downloads" class="hover:text-cyan-400 transition">Download Suite</a></li>
             <li><a href="#field-tools" class="hover:text-cyan-400 transition">Field Tools</a></li>
-            <li><a href="#protocols" class="hover:text-cyan-400 transition">Protocols & Control</a></li>
             <li><a href="/guide" class="hover:text-cyan-400 transition">Field User Guide</a></li>
           </ul>
         </div>
@@ -652,16 +635,16 @@
           </ul>
         </div>
         <div>
-          <h5 class="text-white font-bold mono text-xs mb-3">Legal & Governance</h5>
+          <h5 class="text-white font-bold mono text-xs mb-3">Legal &amp; Governance</h5>
           <ul class="space-y-2 mono text-[11px]">
             <li><a href="/eula" class="hover:text-cyan-400 transition">End User License Agreement</a></li>
             <li><a href="/terms" class="hover:text-cyan-400 transition">Terms of Service</a></li>
             <li><a href="/privacy" class="hover:text-cyan-400 transition">Privacy Policy</a></li>
-            <li><a href="/eula#rigging" class="hover:text-amber-400 transition">Rigging & Power Disclaimers</a></li>
+            <li><a href="/eula#rigging" class="hover:text-amber-400 transition">Rigging &amp; Power Disclaimers</a></li>
           </ul>
         </div>
         <div>
-          <h5 class="text-white font-bold mono text-xs mb-3">Community & Source</h5>
+          <h5 class="text-white font-bold mono text-xs mb-3">Community &amp; Source</h5>
           <ul class="space-y-2 mono text-[11px]">
             <li><a href="https://github.com/patrickudo2004/xteon" target="_blank" rel="noopener" class="hover:text-cyan-400 transition">GitHub Repository</a></li>
             <li><a href="https://github.com/patrickudo2004/xteon/issues" target="_blank" rel="noopener" class="hover:text-cyan-400 transition">Report Field Issue</a></li>
@@ -672,7 +655,7 @@
 
       <div class="border-t border-slate-800/80 pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] mono">
         <div>
-          Copyright © 2026 Patrick Udoh. All Rights Reserved. Xteon Pro AV CAD & Display Intelligence.
+          Copyright © 2026 Patrick Udoh. All Rights Reserved. Xteon Pro AV Display Topology &amp; Rig Planner.
         </div>
         <div class="mt-2 sm:mt-0 text-slate-500">
           Strictly Offline-First • Zero Cloud Surveillance • ANSI E1.21 Disclaimers Apply
@@ -681,24 +664,30 @@
     </div>
   </footer>
 
-  <!-- Dynamic GitHub Release Sync -->
+  <!-- Dynamic GitHub Release Sync (Filters out .sig & latest.json, prioritizes x64/universal) -->
   <script>
     (function() {
       var GITHUB_REPO = 'patrickudo2004/xteon';
-      var CACHE_KEY = 'xteon_latest_release';
-      var CACHE_TTL = 10 * 60 * 1000; // 10 minutes cache to protect rate limits
+      var CACHE_KEY = 'xteon_latest_release_v2';
+      var CACHE_TTL = 10 * 60 * 1000;
+
+      function isTrustedGithubUrl(url) {
+        return typeof url === 'string' && (
+          url.indexOf('https://github.com/') === 0 ||
+          url.indexOf('https://objects.githubusercontent.com/') === 0 ||
+          url.indexOf('https://release-assets.githubusercontent.com/') === 0
+        );
+      }
 
       function applyRelease(data) {
         if (!data || !data.tag_name) return;
         var version = data.tag_name;
 
-        // Update all version tags
         var versionElements = document.querySelectorAll('[data-latest-version]');
         for (var i = 0; i < versionElements.length; i++) {
           versionElements[i].textContent = version;
         }
 
-        // Update release date
         if (data.published_at) {
           try {
             var pubDate = new Date(data.published_at);
@@ -710,36 +699,34 @@
           } catch (e) {}
         }
 
-        // Update download asset links
         if (Array.isArray(data.assets)) {
           var assetMap = {};
-          data.assets.forEach(function(asset) {
-            var name = asset.name || '';
-            var url = asset.browser_download_url;
-            if (!url) return;
-
-            if (name.endsWith('-setup.exe') || name.endsWith('.exe')) {
-              if (!assetMap['win-exe']) assetMap['win-exe'] = url;
-            }
-            if (name.endsWith('.msi')) {
-              assetMap['win-msi'] = url;
-            }
-            if (name.endsWith('.dmg')) {
-              assetMap['mac-dmg'] = url;
-            }
-            if (name.endsWith('.app.tar.gz') || name.endsWith('.tar.gz')) {
-              assetMap['mac-tar'] = url;
-            }
-            if (name.endsWith('.AppImage')) {
-              assetMap['linux-appimage'] = url;
-            }
-            if (name.endsWith('.deb')) {
-              assetMap['linux-deb'] = url;
-            }
-            if (name.endsWith('.rpm')) {
-              assetMap['linux-rpm'] = url;
-            }
+          var validAssets = data.assets.filter(function(a) {
+            var lower = (a && a.name ? a.name : '').toLowerCase();
+            return lower && !lower.endsWith('.sig') && lower !== 'latest.json' && isTrustedGithubUrl(a.browser_download_url);
           });
+
+          function pickAsset(suffixes, preferRegex) {
+            for (var s = 0; s < suffixes.length; s++) {
+              var sfx = suffixes[s];
+              var matches = validAssets.filter(function(a) { return a.name.toLowerCase().endsWith(sfx); });
+              if (matches.length > 0) {
+                if (preferRegex) {
+                  var preferred = matches.find(function(a) { return preferRegex.test(a.name); });
+                  if (preferred) return preferred.browser_download_url;
+                }
+                return matches[0].browser_download_url;
+              }
+            }
+            return null;
+          }
+
+          assetMap['win-exe'] = pickAsset(['-setup.exe', '.exe'], /x64|x86_64/i);
+          assetMap['win-msi'] = pickAsset(['.msi'], /x64|x86_64/i);
+          assetMap['mac-dmg'] = pickAsset(['.dmg'], /universal/i);
+          assetMap['mac-tar'] = pickAsset(['.app.tar.gz', '.tar.gz'], /universal/i);
+          assetMap['linux-appimage'] = pickAsset(['.appimage'], /amd64|x86_64|x64/i);
+          assetMap['linux-deb'] = pickAsset(['.deb'], /amd64|x86_64|x64/i);
 
           var links = document.querySelectorAll('a[data-asset]');
           for (var k = 0; k < links.length; k++) {
@@ -751,7 +738,6 @@
         }
       }
 
-      // 1. Try local storage cache
       try {
         var cached = localStorage.getItem(CACHE_KEY);
         if (cached) {
@@ -763,7 +749,6 @@
         }
       } catch (e) {}
 
-      // 2. Fetch live latest release from GitHub API
       fetch('https://api.github.com/repos/' + GITHUB_REPO + '/releases/latest')
         .then(function(res) {
           if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -775,9 +760,7 @@
             localStorage.setItem(CACHE_KEY, JSON.stringify({ time: Date.now(), data: data }));
           } catch (e) {}
         })
-        .catch(function(err) {
-          console.debug('Release sync note:', err.message);
-        });
+        .catch(function() {});
     })();
   </script>
 </body>
