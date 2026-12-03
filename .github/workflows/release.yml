@@ -55,7 +55,7 @@ jobs:
         run: brew install nasm
 
       - name: Install Node Dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build and Package with Tauri Action
         uses: tauri-apps/tauri-action@v0
