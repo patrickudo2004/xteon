@@ -130,10 +130,9 @@ pub async fn query_virtual_driver_status() -> VirtualDriverStatus {
 
 pub async fn install_virtual_driver() -> Result<String, String> {
     tokio::task::spawn_blocking(|| {
-        let dir = unpack_driver_assets()?;
-
         #[cfg(windows)]
         {
+            let dir = unpack_driver_assets()?;
             let dir_str = dir.to_string_lossy().to_string();
 
             // Run elevated PowerShell command with UAC prompt once to register driver
@@ -179,10 +178,9 @@ pub async fn install_virtual_driver() -> Result<String, String> {
 
 pub async fn toggle_virtual_display_active(enable: bool) -> Result<String, String> {
     tokio::task::spawn_blocking(move || {
-        let dir = unpack_driver_assets()?;
-
         #[cfg(windows)]
         {
+            let dir = unpack_driver_assets()?;
             let devcon_path = dir.join("devcon.exe");
             let action = if enable { "enable" } else { "disable" };
 
@@ -208,6 +206,7 @@ pub async fn toggle_virtual_display_active(enable: bool) -> Result<String, Strin
         }
         #[cfg(not(windows))]
         {
+            let _ = enable;
             Err("Virtual Display Driver only supported on Windows".to_string())
         }
     })
@@ -217,10 +216,9 @@ pub async fn toggle_virtual_display_active(enable: bool) -> Result<String, Strin
 
 pub async fn uninstall_virtual_driver() -> Result<String, String> {
     tokio::task::spawn_blocking(|| {
-        let dir = get_vdd_unpack_dir();
-
         #[cfg(windows)]
         {
+            let dir = get_vdd_unpack_dir();
             let dir_str = dir.to_string_lossy().to_string();
             let script = format!(
                 "$p = '{dir_str}'; \

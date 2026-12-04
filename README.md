@@ -68,7 +68,7 @@
 | **🍏 macOS** | Universal (`Apple Silicon M1–M4 & Intel`) | **Apple Disk Image (`.dmg`)** | [⬇️ Download `Xteon_1.5.0_universal.dmg`](https://github.com/patrickudo2004/xteon/releases/latest/download/Xteon_1.5.0_universal.dmg) | Mount DMG and drag `Xteon.app` to `/Applications` |
 | **🍏 macOS** | Universal (`Apple Silicon & Intel`) | **Application Bundle (`.tar.gz`)** | [⬇️ Download `Xteon.app.tar.gz`](https://github.com/patrickudo2004/xteon/releases/latest/download/Xteon.app.tar.gz) | Standalone app bundle for automated deployment / MDM |
 | **🐧 Linux (All Distros)** | 64-bit (`x86_64`) | **Universal Linux (`.AppImage`)** | [⬇️ Download `Xteon_1.5.0_amd64.AppImage`](https://github.com/patrickudo2004/xteon/releases/latest/download/Xteon_1.5.0_amd64.AppImage) | Run `chmod +x Xteon_1.5.0_amd64.AppImage && ./Xteon_1.5.0_amd64.AppImage` |
-| **🐧 Linux (Debian / Ubuntu)** | 64-bit (`amd64`) | **Debian Package (`.deb`)** | [⬇️ Download `xteon_1.5.0_amd64.deb`](https://github.com/patrickudo2004/xteon/releases/latest/download/xteon_1.5.0_amd64.deb) | Install via `sudo dpkg -i xteon_1.5.0_amd64.deb` |
+| **🐧 Linux (Debian / Ubuntu)** | 64-bit (`amd64`) | **Debian Package (`.deb`)** | [⬇️ Download `Xteon_1.5.0_amd64.deb`](https://github.com/patrickudo2004/xteon/releases/latest/download/Xteon_1.5.0_amd64.deb) | Install via `sudo dpkg -i Xteon_1.5.0_amd64.deb` |
 
 > [!TIP]
 > **Try the real Xteon interface right in your browser before downloading:**  
